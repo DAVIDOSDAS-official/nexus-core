@@ -3,7 +3,7 @@
 Updated 15 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.8** (patches 1–137). **836 automated tests**, all passing. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.9** (patches 1–138). **839 automated tests**, all passing. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1493,6 +1493,18 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
 - Not verified here: the real rpm-ostree, dnf, firewalld, podman,
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
+
+**Patch 138 (0.2.9): the outside audit's NX-03, S-3, S-4.** By Claude, 22 Nov.
+- NX-03: `copySiteTree` opens the site the way the person would reach it
+  (`openAsReader`): realpath once, then / to the folder one openat at a
+  time with O_NOFOLLOW, search right on each folder, read on the last.
+  A site inside a closed home is refused, saying which folder.
+- S-3: the Shop's copy-command only for a valid package name or Flatpak
+  id; no command row otherwise.
+- S-4: screenshots only from dl.flathub.org, flathub.org,
+  dl.fedoraproject.org (`screenshotHostAllowed`).
+- S-5 stays open: deciding needs a look at what cosign records.
+- Not verified here: the hosts in the real catalogues (Asus).
 
 **Patch 137 (0.2.8): app updates that gain permissions wait for a yes (audit NX-02).** By Claude, 20 Nov.
 - `nexus update` reads each app's installed and offered metadata and

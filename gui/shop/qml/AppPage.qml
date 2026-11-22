@@ -201,6 +201,8 @@ Flickable {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 10
+                            // No command for a name that is not shaped like one (0.2.9).
+                            visible: (modelData.command || "").length > 0
                             Rectangle {
                                 Layout.fillWidth: true
                                 implicitHeight: 38

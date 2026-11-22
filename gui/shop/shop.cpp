@@ -455,7 +455,9 @@ QVariantMap Shop::details(const QString& key) const {
                 // https only: a plain http:// address tells whoever is on
                 // the network which app you are looking at, and lets them
                 // swap the picture (0.1.84, outside review).
-                if (shot.rfind("https://", 0) != 0) continue;
+                // Only Flathub's and Fedora's own servers (0.2.9, outside
+                // audit S-4): any other host would learn who looked.
+                if (!nexus::system::screenshotHostAllowed(shot)) continue;
                 screenshots << q(shot);
             }
         }
@@ -490,7 +492,13 @@ QVariantMap Shop::details(const QString& key) const {
         // What to type until the Shop installs by itself (step 2).
         // Fedora packages go through nexus, which shows its plan and
         // changes nothing without --apply.
-        row["command"] = flathub
+        // The name is someone else's text, pasted into a root shell:
+        // shown only when it is shaped like a name (0.2.9, outside audit
+        // S-3); otherwise no command, and no Copy button.
+        const bool nameOk = flathub ? nexus::system::isFlatpakId(offer->package)
+                                    : nexus::system::isPackageName(offer->package);
+        row["command"] = !nameOk ? QString()
+            : flathub
             ? QStringLiteral("nexus app install ") + q(offer->package) +
                   QStringLiteral(" --apply")
             : QStringLiteral("sudo nexus install ") + q(offer->package) +

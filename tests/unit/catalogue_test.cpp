@@ -348,3 +348,22 @@ TEST(CatalogueTest, SourceNamesFromCatalogueOrigins) {
     EXPECT_TRUE(isSystemSource("rpmfusion-free"));
     EXPECT_FALSE(isSystemSource("flathub"));
 }
+
+// 0.2.9, outside audit S-4: screenshots from Flathub's and Fedora's own
+// servers only.
+TEST(CatalogueTest, ScreenshotsOnlyFromFlathubAndFedora) {
+    using nexus::system::screenshotHostAllowed;
+    EXPECT_TRUE(screenshotHostAllowed("https://dl.flathub.org/media/org/videolan/VLC/1.png"));
+    EXPECT_TRUE(screenshotHostAllowed("https://dl.fedoraproject.org/pub/alt/screenshots/f44/x.png"));
+    for (const char* url : {
+             "http://dl.flathub.org/media/x.png",
+             "https://dl.flathub.org.evil.example/x.png",
+             "https://dl.flathub.org@evil.example/x.png",
+             "https://evil.example/dl.flathub.org/x.png",
+             "https://raw.githubusercontent.com/someone/app/main/shot.png",
+             "https://dl.flathub.org/",
+             "",
+         }) {
+        EXPECT_FALSE(screenshotHostAllowed(url)) << url;
+    }
+}

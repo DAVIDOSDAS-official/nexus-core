@@ -610,6 +610,18 @@ SourceSuggestion suggestSource(const ShopEntry& entry) {
     return suggestion;
 }
 
+bool screenshotHostAllowed(const std::string& url) {
+    static const char* const allowed[] = {
+        "https://dl.flathub.org/",
+        "https://flathub.org/",
+        "https://dl.fedoraproject.org/",
+    };
+    for (const char* prefix : allowed) {
+        if (url.rfind(prefix, 0) == 0 && url.size() > std::string(prefix).size()) return true;
+    }
+    return false;
+}
+
 bool isFlatpakId(const std::string& id) {
     if (id.empty() || id.size() > 255) {
         return false;

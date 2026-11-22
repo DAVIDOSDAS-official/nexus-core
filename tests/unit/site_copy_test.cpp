@@ -182,3 +182,41 @@ TEST(SiteCopyTest, ServerCodeAndDataAreLeftOut) {
     EXPECT_FALSE(nexus::system::isServerSideFile("photo.jpg"));
     EXPECT_FALSE(nexus::system::isServerSideFile(".php"));   // hidden, handled as hidden
 }
+
+// 0.2.9, outside audit NX-03: a 0755 folder inside a 0700 one is not
+// readable by someone the 0700 one shuts out, whatever its own bits say.
+TEST(SiteCopyTest, AFolderBehindAClosedOneIsNotCopied) {
+    Dirs d;
+    write(d.src / "index.html", "hi");
+    ::chmod(d.src.c_str(), 0755);
+    ::chmod((d.src / "index.html").c_str(), 0644);
+    ::chmod(d.root.c_str(), 0700);
+    struct stat st {};
+    ::stat(d.root.c_str(), &st);
+    Reader someone;
+    someone.uid = st.st_uid + 4242;
+    const auto r = copySiteTree(d.src.string(), d.dst.string(), someone);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(r.error.find("cannot reach"), std::string::npos) << r.error;
+    EXPECT_NE(r.error.find(d.root.filename().string()), std::string::npos) << r.error;
+    EXPECT_FALSE(fs::exists(d.dst / "index.html"));
+
+    // Search without read on the way (0711, a home made reachable for a
+    // web folder) is how it is meant to be done: allowed.
+    ::chmod(d.root.c_str(), 0711);
+    const auto ok = copySiteTree(d.src.string(), d.dst.string(), someone);
+    EXPECT_TRUE(ok.ok) << ok.error;
+    EXPECT_TRUE(fs::exists(d.dst / "index.html"));
+    ::chmod(d.root.c_str(), 0755);
+}
+
+// Reached through a link in the path (Fedora's /home is /var/home): the
+// real folders are the ones checked, and the copy still works.
+TEST(SiteCopyTest, APathThroughALinkIsResolvedFirst) {
+    Dirs d;
+    write(d.src / "index.html", "hi");
+    fs::create_directory_symlink(d.src, d.root / "via");
+    const auto r = copySiteTree((d.root / "via").string(), d.dst.string());
+    ASSERT_TRUE(r.ok) << r.error;
+    EXPECT_EQ(read(d.dst / "index.html"), "hi");
+}

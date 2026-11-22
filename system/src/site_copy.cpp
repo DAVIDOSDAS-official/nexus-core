@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
@@ -224,19 +225,79 @@ bool readerMay(const Reader& reader, uid_t owner, gid_t group, mode_t mode, bool
     return (mode & need) == need;
 }
 
+// Opens `source` the way the reader would reach it (0.2.9, outside audit
+// NX-03). Checking only the folder's own bits let a 0755 folder inside
+// someone's 0700 home be published by a person who could not get in.
+// The path is resolved once (Fedora's /home is a link to /var/home),
+// then walked from / one folder at a time, links not followed, each
+// folder needing the reader's search right and the last one read too.
+// Each step opens from the one before, so nothing can be swapped in
+// between the check and the copy.
+static int openAsReader(const std::string& source, const Reader& reader, std::string& error) {
+    char* resolved = ::realpath(source.c_str(), nullptr);
+    if (resolved == nullptr) {
+        error = "cannot open " + source + ": " + std::strerror(errno);
+        return -1;
+    }
+    const std::string path = resolved;
+    std::free(resolved);
+
+    int fd = ::open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) {
+        error = "cannot open /";
+        return -1;
+    }
+    std::string walked;
+    std::size_t i = 1;
+    while (true) {
+        struct stat st {};
+        if (::fstat(fd, &st) != 0) {
+            ::close(fd);
+            error = "cannot read " + (walked.empty() ? std::string("/") : walked);
+            return -1;
+        }
+        const bool last = i > path.size();
+        // A folder on the way needs search (x); the folder itself, read too.
+        const mode_t need = last ? 05 : 01;
+        bool may = true;
+        if (reader.uid != static_cast<uid_t>(-1)) {
+            const mode_t bits =
+                st.st_uid == reader.uid ? (st.st_mode >> 6)
+                : std::find(reader.groups.begin(), reader.groups.end(), st.st_gid) !=
+                        reader.groups.end()
+                    ? (st.st_mode >> 3)
+                    : st.st_mode;
+            may = (bits & need) == need;
+        }
+        if (!may) {
+            ::close(fd);
+            error = last ? "you cannot read " + source + " yourself"
+                         : "you cannot reach " + source + " yourself: " +
+                               (walked.empty() ? std::string("/") : walked) + " is closed to you";
+            return -1;
+        }
+        if (last) return fd;
+        std::size_t j = path.find('/', i);
+        if (j == std::string::npos) j = path.size();
+        const std::string part = path.substr(i, j - i);
+        i = j + 1;
+        if (part.empty()) continue;
+        const int next = ::openat(fd, part.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        ::close(fd);
+        walked += "/" + part;
+        if (next < 0) {
+            error = "cannot open " + walked + ": " + std::strerror(errno);
+            return -1;
+        }
+        fd = next;
+    }
+}
+
 SiteCopyResult copySiteTree(const std::string& source, const std::string& destination,
                             const Reader& reader) {
     SiteCopyResult result;
-    Fd src(::open(source.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
-    if (src.fd < 0) {
-        result.error = "cannot open " + source + ": " + std::strerror(errno);
-        return result;
-    }
-    struct stat st {};
-    if (::fstat(src.fd, &st) != 0 || !readerMay(reader, st.st_uid, st.st_gid, st.st_mode, true)) {
-        result.error = "you cannot read " + source + " yourself";
-        return result;
-    }
+    Fd src(openAsReader(source, reader, result.error));
+    if (src.fd < 0) return result;
     Fd dst(::open(destination.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
     if (dst.fd < 0) {
         result.error = "cannot open " + destination + ": " + std::strerror(errno);

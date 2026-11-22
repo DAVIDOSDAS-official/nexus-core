@@ -118,4 +118,11 @@ std::string sourceRestart(const CatalogueApp& app); // on this system
 // command line, so anything else is refused rather than quoted.
 bool isFlatpakId(const std::string& id);
 
+// Whether the Shop may load a screenshot from this address (0.2.9,
+// outside audit S-4): https on Flathub's or Fedora's own servers only.
+// Opening an app page fetched whatever host the catalogue named, which
+// tells that host who looked at what: a tracker, against "ships no
+// trackers". The host must be exactly one of them, not merely start so.
+bool screenshotHostAllowed(const std::string& url);
+
 }
