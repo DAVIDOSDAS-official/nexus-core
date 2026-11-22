@@ -125,4 +125,11 @@ bool isFlatpakId(const std::string& id);
 // trackers". The host must be exactly one of them, not merely start so.
 bool screenshotHostAllowed(const std::string& url);
 
+// The address the Shop loads a screenshot from, or empty when it loads
+// none (0.2.10). Fedora's catalogue names dl.fedoraproject.org over
+// plain http (12,102 of them on the Asus, 22 Nov), so since 0.1.84 none
+// showed; the same server answers https, so those are asked for that
+// way. Everything else goes through screenshotHostAllowed unchanged.
+std::string screenshotUrl(const std::string& url);
+
 }

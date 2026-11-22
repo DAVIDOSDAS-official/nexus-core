@@ -622,6 +622,13 @@ bool screenshotHostAllowed(const std::string& url) {
     return false;
 }
 
+std::string screenshotUrl(const std::string& url) {
+    const std::string plain = "http://dl.fedoraproject.org/";
+    const std::string secure =
+        url.rfind(plain, 0) == 0 ? "https://" + url.substr(std::string("http://").size()) : url;
+    return screenshotHostAllowed(secure) ? secure : std::string();
+}
+
 bool isFlatpakId(const std::string& id) {
     if (id.empty() || id.size() > 255) {
         return false;

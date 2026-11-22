@@ -3,7 +3,7 @@
 Updated 15 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.9** (patches 1–138). **839 automated tests**, all passing. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.10** (patches 1–139). **840 automated tests**, all passing. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1493,6 +1493,13 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
 - Not verified here: the real rpm-ostree, dnf, firewalld, podman,
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
+
+**Patch 139 (0.2.10): Fedora's screenshots show again.** By Claude, 22 Nov.
+- The Asus's catalogues (22 Nov): 48,577 screenshots on
+  https://dl.flathub.org, 12,102 on http://dl.fedoraproject.org, about
+  1,200 on upstream hosts. Plain http was dropped in 0.1.84, so no
+  Fedora screenshot showed; `screenshotUrl` asks that server over https.
+  Upstream hosts stay left out (they would learn who looked).
 
 **Patch 138 (0.2.9): the outside audit's NX-03, S-3, S-4.** By Claude, 22 Nov.
 - NX-03: `copySiteTree` opens the site the way the person would reach it

@@ -367,3 +367,15 @@ TEST(CatalogueTest, ScreenshotsOnlyFromFlathubAndFedora) {
         EXPECT_FALSE(screenshotHostAllowed(url)) << url;
     }
 }
+
+// 0.2.10: Fedora's catalogue names its screenshots over plain http; they
+// are loaded over https from the same server, and nothing else is.
+TEST(CatalogueTest, FedoraScreenshotsAreAskedForOverHttps) {
+    using nexus::system::screenshotUrl;
+    EXPECT_EQ(screenshotUrl("http://dl.fedoraproject.org/pub/alt/screenshots/f44/a.png"),
+              "https://dl.fedoraproject.org/pub/alt/screenshots/f44/a.png");
+    EXPECT_EQ(screenshotUrl("https://dl.flathub.org/media/x.png"), "https://dl.flathub.org/media/x.png");
+    EXPECT_EQ(screenshotUrl("http://dl.flathub.org/media/x.png"), "");
+    EXPECT_EQ(screenshotUrl("http://dl.fedoraproject.org.evil.example/a.png"), "");
+    EXPECT_EQ(screenshotUrl("https://cdn.kde.org/screenshots/a.png"), "");
+}

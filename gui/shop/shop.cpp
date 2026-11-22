@@ -457,8 +457,9 @@ QVariantMap Shop::details(const QString& key) const {
                 // swap the picture (0.1.84, outside review).
                 // Only Flathub's and Fedora's own servers (0.2.9, outside
                 // audit S-4): any other host would learn who looked.
-                if (!nexus::system::screenshotHostAllowed(shot)) continue;
-                screenshots << q(shot);
+                const std::string url = nexus::system::screenshotUrl(shot);
+                if (url.empty()) continue;
+                screenshots << q(url);
             }
         }
     }
