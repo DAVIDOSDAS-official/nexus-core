@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 15 November 2026. Paste this at the start of a new session; it is
+Updated 25 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.10** (patches 1–139). **840 automated tests**, all passing. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.11** (patches 1–140). **840 automated tests**: 835 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1493,6 +1493,24 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
 - Not verified here: the real rpm-ostree, dnf, firewalld, podman,
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
+
+**Patch 140 (0.2.11): the records catch up.** By Claude, 25 Nov.
+- Redone after this machine was reinstalled (the first 0.2.11 was never
+  pushed and was lost). No code changed.
+- Security ledger item 2 (R4-H1) said the signing run "has not run yet"
+  though it was already marked closed: Weekly image #111 (20 Nov) ran the
+  guard step in both sign jobs after the `release` approval, and it
+  passed. The text and the Round 4 table now say so.
+- Dates and version at the top of HANDOFF.md and the ledger brought up
+  to date.
+- Verified on the reinstalled machine (Pop!_OS): build, and ctest 840
+  of 840 with no failure (835 passed, 5 skipped: the two
+  `RpmVersionFuzzTest` need `rpm`; `PlanApplyTest.DnfAndApt...`,
+  `ServerBackup`, `UpdateTrust` need root in a throwaway machine).
+  `tools/check-shell-quoting.py` passed. A first run failed
+  `NoApplyChangesNothing`: a Proton VPN install through PackageKit
+  created `/etc/lighttpd` while it watched; alone afterwards, and in a
+  second full run, it passed. Nothing to check on real hardware.
 
 **Patch 139 (0.2.10): Fedora's screenshots show again.** By Claude, 22 Nov.
 - The Asus's catalogues (22 Nov): 48,577 screenshots on
