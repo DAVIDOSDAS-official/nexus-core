@@ -310,3 +310,88 @@ TEST(RpmRepoTest, IgnoresPrimaryDbWhenFallingBack) {
     EXPECT_TRUE(result.components.empty());
     ASSERT_EQ(result.skipped.size(), 1u);
 }
+
+// 0.2.12, the Acer (25 Nov 2026): which enabled repository's list is
+// not in dnf's cache. dnf5 5.4.8's own answer, from a fedora:44
+// container, offline, as an ordinary user.
+namespace {
+const char* kDnfRepoListJson = R"([
+  {
+    "id":"updates",
+    "name":"Fedora 44 - x86_64 - Updates",
+    "is_enabled":true
+  },
+  {
+    "id":"fedora-cisco-openh264",
+    "name":"Fedora 44 openh264 (From Cisco) - x86_64",
+    "is_enabled":true
+  },
+  {
+    "id":"fedora",
+    "name":"Fedora 44 - x86_64",
+    "is_enabled":true
+  }
+]
+)";
+}
+
+TEST(RpmRepoTest, ACacheFolderNamesItsRepository) {
+    using nexus::system::repositoryIdOfCacheFolder;
+    // The folders dnf5 made in the container.
+    EXPECT_EQ(repositoryIdOfCacheFolder("fedora-cff72538bc9825a4"), "fedora");
+    EXPECT_EQ(repositoryIdOfCacheFolder("updates-3cc07c89a20302f2"), "updates");
+    EXPECT_EQ(repositoryIdOfCacheFolder(
+                  "fedora-cisco-openh264-d770e872c130a03f"),
+              "fedora-cisco-openh264");
+    // Not dnf5's ending: the name is the id.
+    EXPECT_EQ(repositoryIdOfCacheFolder("fedora-abc"), "fedora-abc");
+    EXPECT_EQ(repositoryIdOfCacheFolder("fedora-CFF72538BC9825A4"),
+              "fedora-CFF72538BC9825A4");
+    EXPECT_EQ(repositoryIdOfCacheFolder("-cff72538bc9825a4"),
+              "-cff72538bc9825a4");
+}
+
+TEST(RpmRepoTest, DnfsListOfEnabledRepositoriesIsRead) {
+    const auto read =
+        nexus::system::parseEnabledRepositories(kDnfRepoListJson);
+    ASSERT_TRUE(read.error.empty()) << read.error;
+    EXPECT_EQ(read.ids, (std::vector<std::string>{
+                            "updates", "fedora-cisco-openh264", "fedora"}));
+
+    const auto off = nexus::system::parseEnabledRepositories(
+        R"([{"id":"a","is_enabled":false},{"id":"b"}])");
+    EXPECT_EQ(off.ids, (std::vector<std::string>{"b"}));
+
+    EXPECT_FALSE(nexus::system::parseEnabledRepositories("").error.empty());
+    EXPECT_FALSE(nexus::system::parseEnabledRepositories("{}").error.empty());
+}
+
+// What the Acer had: `updates` in the cache, `fedora` not. Before
+// 0.2.12 nothing asked, and every package only in `fedora` was
+// "nothing available provides this".
+TEST(RpmRepoTest, AnEnabledRepositoryWithoutAListInTheCacheIsNamed) {
+    FakeCache cache;
+    cache.repository("updates-3cc07c89a20302f2",
+                     repomdFor("p-primary.xml"), "p-primary.xml", kPrimary);
+    // A folder with no repomd.xml (a download that never finished)
+    // is not a list.
+    std::filesystem::create_directories(
+        std::filesystem::path(cache.path()) / "fedora-cff72538bc9825a4" /
+        "repodata");
+
+    const auto loaded = RpmRepository(cache.path()).load();
+    const auto enabled =
+        nexus::system::parseEnabledRepositories(kDnfRepoListJson);
+
+    EXPECT_EQ(nexus::system::repositoriesWithoutList(
+                  enabled.ids, loaded.repositoriesRead),
+              (std::vector<std::string>{"fedora-cisco-openh264", "fedora"}));
+
+    cache.repository("fedora-cff72538bc9825a4",
+                     repomdFor("p-primary.xml"), "p-primary.xml", kPrimary);
+    cache.repository("fedora-cisco-openh264-d770e872c130a03f",
+                     repomdFor("p-primary.xml"), "p-primary.xml", kPrimary);
+    const auto all = RpmRepository(cache.path()).load();
+    EXPECT_TRUE(nexus::system::repositoriesWithoutList(
+                    enabled.ids, all.repositoriesRead).empty());
+}

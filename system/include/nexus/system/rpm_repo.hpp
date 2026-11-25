@@ -39,6 +39,33 @@ struct RpmRepositoryResult {
 // primary entry.
 std::string findPrimaryHref(const std::string& repomd);
 
+// 0.2.12, the Acer (25 Nov 2026): on a fresh install `nexus setup`
+// said "nothing available provides this" for git, make, cmake and 15
+// more. dnf's cache held the list of `updates` but not of `fedora`,
+// and Nexus took the lists it found for every repository there is.
+// These three answer "which enabled repository's list is not here?".
+
+// The repository id a dnf5 cache folder belongs to: dnf5 names it
+// "<id>-<16 hex digits>" (fedora-cff72538bc9825a4, checked in a
+// fedora:44 container). A name without that ending is returned whole.
+std::string repositoryIdOfCacheFolder(const std::string& folder);
+
+struct EnabledRepositories {
+    std::vector<std::string> ids;
+    std::string error;   // empty when dnf's answer was read
+};
+
+// Read `dnf repo list --enabled --json` (dnf5): an array of objects
+// with "id" and "is_enabled". Only enabled ones are kept, in order.
+EnabledRepositories parseEnabledRepositories(const std::string& json);
+
+// The enabled repositories none of whose cache folders was read,
+// in the order dnf listed them. `foldersRead` is
+// RpmRepositoryResult::repositoriesRead.
+std::vector<std::string> repositoriesWithoutList(
+    const std::vector<std::string>& enabled,
+    const std::vector<std::string>& foldersRead);
+
 // Read every repository under a cache directory.
 //
 // Strictly read-only: it reads what dnf already downloaded and never

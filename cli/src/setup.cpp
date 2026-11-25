@@ -350,9 +350,17 @@ int commandSetup(
         if (!available) {
             unavailable += 1;
 
+            // 0.2.12, the Acer: said with fedora's list not
+            // downloaded, "nothing available provides this" was wrong
+            // about git, make, cmake and 15 more. Only said when every
+            // enabled repository's list was read.
             std::cout
-                << "  [missing] " << item.requirement
-                << "\n            nothing available provides this\n";
+                << "  [missing] " << item.requirement << "\n            "
+                << (gListsMissing.empty()
+                        ? std::string("nothing available provides this")
+                        : "not in the lists Nexus could read; the list of " +
+                              listsMissingNames() + " is not downloaded")
+                << "\n";
             continue;
         }
 
@@ -387,6 +395,17 @@ int commandSetup(
         // already what they asked for while six requirements went
         // unmet.
         if (unavailable > 0) {
+            if (!gListsMissing.empty()) {
+                std::cout
+                    << "\n" << unavailable
+                    << " requirement(s) are not in the package lists Nexus "
+                       "could read.\nThe list of " << listsMissingNames()
+                    << " is not downloaded. Fetch it and ask again:\n\n"
+                       "    sudo nexus setup " << chosen
+                    << "      (fetches the lists first; installs nothing "
+                       "without --apply)\n\nNothing has been changed.\n";
+                return 1;
+            }
             std::cout
                 << "\n" << unavailable
                 << " requirement(s) cannot be met from what is "
@@ -444,6 +463,16 @@ int commandSetup(
             << " thing(s) would be installed.\n"
             << "Use --apply to do it, or --commands to see what it "
             << "would run.\n";
+
+        if (unavailable > 0 && !gListsMissing.empty()) {
+            std::cout
+                << "\n" << unavailable
+                << " more may be in the list of " << listsMissingNames()
+                << ", which is not downloaded. Fetch it first:\n\n"
+                   "    sudo nexus setup " << chosen
+                << "      (fetches the lists first; installs nothing "
+                   "without --apply)\n";
+        }
 
         return 0;
     }

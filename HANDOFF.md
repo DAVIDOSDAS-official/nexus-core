@@ -3,7 +3,7 @@
 Updated 25 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.11** (patches 1–140). **840 automated tests**: 835 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.12** (patches 1–141). **844 automated tests**: 839 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1494,6 +1494,49 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
 
+**Patch 141 (0.2.12): setup sees every repository, or says which it cannot.** By Claude, 25 Nov.
+- The Acer (fresh Preview 3, updated to 0.2.10): `nexus setup` with
+  every add-on said "Satisfied: 9 of 44" and "nothing available
+  provides this" for git, make, cmake, ninja-build and 14 more, all in
+  Fedora 44. Root cause: Nexus reads the package lists from dnf's cache
+  (/var/cache/libdnf5, one folder per repository) and took whatever it
+  found there for all of them. It fetched lists (`dnf makecache`) only
+  when the cache was completely empty, and a repository with no list
+  was skipped without a word. Every package found on the Acer is in
+  `updates`; every one missed is in `fedora`, or needs something that
+  is only there (git needs perl(Getopt::Long), gcc-c++ needs make,
+  LibreOffice needs libwpg): checked one by one in a fedora:44
+  container. So the Acer's cache almost certainly held `updates` and
+  not `fedora`. Why it did is not known (an interrupted download is
+  the likeliest); `ls /var/cache/libdnf5` on the Acer will show.
+- Now: Nexus asks dnf which repositories are on (`dnf repo list
+  --enabled --json`, offline, its log in a scratch folder so a read
+  writes nothing in home or /var/log) and checks each has its list.
+  As root, for setup/install/options/source, any missing list is
+  fetched (dnf makecache, now through runProgram, not a shell), then
+  checked again. Still missing, or not root: it names the repository
+  and says what to run. setup's `[missing]` line then says "not in the
+  lists Nexus could read; the list of fedora is not downloaded", never
+  "nothing available provides this"; `nexus install make` no longer
+  says "No package named make"; `nexus what-provides` points to
+  `nexus options`.
+- Also found: dnf skips a repository marked skip_if_unavailable that it
+  cannot reach (fedora-cisco-openh264) and still reports success; Nexus
+  then says it could not be downloaded. fedora and updates are not
+  skippable: a failed download of either fails makecache.
+- Tests: `RpmRepoTest.ACacheFolderNamesItsRepository`,
+  `…DnfsListOfEnabledRepositoriesIsRead` (dnf 5.4.8's real answer),
+  `…AnEnabledRepositoryWithoutAListInTheCacheIsNamed`; ctest
+  `SetupMissingLists` (stand-in dnf and rpm, a cache with `updates`
+  only): fails on 0.2.11 with the Acer's exact output, passes now.
+  ctest 844 of 844 with no failure; shell-quoting check passed.
+- Checked in a fedora:44 container with the real dnf 5.4.8 and this
+  build: as root with `fedora`'s folder removed, setup fetched it and
+  found all 9 of development; as an ordinary user it named `fedora`,
+  offered what it could read, and wrote nothing outside /tmp.
+- **Needs real hardware:** on the Acer, first `ls /var/cache/libdnf5`
+  (to see what was missing), then `sudo nexus setup` with every add-on.
+
 **Patch 140 (0.2.11): the records catch up.** By Claude, 25 Nov.
 - Redone after this machine was reinstalled (the first 0.2.11 was never
   pushed and was lost). No code changed.
@@ -1901,6 +1944,12 @@ boot menu, gamecheck (Elden Ring, CS2, Fortnite).
 disk-password keymap fix (0.1.34 ISO, 5 Oct).
 
 ## Next
+
+**Later (David, 25 Nov): make `NoApplyChangesNothing` check only what
+Nexus could have changed.** It watches all of /etc, so anything else
+installing at the same time fails it while Nexus did nothing wrong (25
+Nov: a Proton VPN install through PackageKit created /etc/lighttpd
+during the run). Not now.
 
 1. A short Preview 2 video / post (optional).
 2. Done (0.1.35–0.1.36, verified on the Asus 8 Oct): `nexus gamecheck

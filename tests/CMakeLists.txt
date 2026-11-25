@@ -84,6 +84,12 @@ target_link_libraries(parser_fuzz PRIVATE nexus_core nexus_system nexus_hardware
 add_test(NAME ParserFuzz COMMAND parser_fuzz)
 set_tests_properties(ParserFuzz PROPERTIES TIMEOUT 600)
 
+# A repository whose package list dnf has not downloaded is named, and
+# what is only there is not called unavailable (0.2.12, the Acer).
+add_test(NAME SetupMissingLists
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/setup-missing-lists-check.sh $<TARGET_FILE:nexus>)
+set_tests_properties(SetupMissingLists PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
 # Nothing changes without --apply: every command that can change the
 # system, and every command that only reads, run without it (0.1.87).
 # With strace installed it sees every program started and every file

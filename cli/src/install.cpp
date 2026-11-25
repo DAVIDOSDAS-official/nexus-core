@@ -87,6 +87,16 @@ PackageFacts dnfFacts(const std::string& name) {
 // Without them "no package named X" would be a guess about the archive.
 bool gAvailableLoaded = false;
 
+std::vector<std::string> gListsMissing;
+
+std::string listsMissingNames() {
+    std::string names;
+    for (const std::string& id : gListsMissing) {
+        names += (names.empty() ? "" : ", ") + id;
+    }
+    return names;
+}
+
 int commandInstall(
     const nexus::AliasTable& aliases,
     const std::vector<Component>& universe,
@@ -139,6 +149,18 @@ int commandInstall(
                 std::cout << "    sudo apt update      then again: nexus install "
                           << capability << "\n";
             }
+            return 1;
+        }
+        // 0.2.12, the Acer: with a repository's list not downloaded,
+        // "No package named make" was said of a package in Fedora.
+        if (!named && !gListsMissing.empty()) {
+            std::cout << "Nothing in the package lists Nexus could read is called "
+                      << capability << ", but the list of "
+                      << listsMissingNames() << " is not downloaded,\n"
+                         "so it may well be there.\n\n"
+                      << "    sudo nexus install " << capability
+                      << "      (fetches the lists first; installs nothing"
+                         " without --apply)\n";
             return 1;
         }
         if (!named) {

@@ -916,10 +916,133 @@ int main(int argc, char** argv) {
             const nexus::system::RpmRepository repositories(rpmCache);
             auto available = repositories.load();
 
+            const bool offers = command == "install" ||
+                                command == "setup" ||
+                                command == "options" ||
+                                command == "source";
+            const bool haveDnf = nexus::system::commandExists("dnf");
+
+            // 0.2.12, the Acer (25 Nov 2026): a fresh install had the
+            // list of `updates` in dnf's cache and not that of
+            // `fedora`. Any list at all used to count as all of them,
+            // and setup called git, make, cmake and 15 more "nothing
+            // available provides this". So dnf is asked which
+            // repositories are on, and each must have its list here.
+            std::vector<std::string> listsMissing;
+            std::string enabledError;
+            const auto findMissing = [&]() {
+                listsMissing.clear();
+                enabledError.clear();
+                if (!haveDnf) {
+                    return;
+                }
+                // Its log goes to a folder of Nexus's own, removed
+                // after: left alone, dnf writes ~/.local/state/dnf5.log
+                // (or /var/log as root), and a read changes nothing.
+                char logDir[] = "/tmp/nexus-dnf-XXXXXX";
+                if (::mkdtemp(logDir) == nullptr) {
+                    enabledError = "no scratch folder for dnf's log";
+                    return;
+                }
+                nexus::system::ProgramOptions options;
+                options.input = "";
+                options.timeoutSeconds = 60;
+                const auto asked = nexus::system::runProgram(
+                    {"dnf", std::string("--setopt=logdir=") + logDir,
+                     "repo", "list", "--enabled", "--json"},
+                    options);
+                std::error_code ignored;
+                std::filesystem::remove_all(logDir, ignored);
+                if (!asked.ran || !asked.ok) {
+                    enabledError = "dnf repo list did not answer";
+                    return;
+                }
+                const auto enabled =
+                    nexus::system::parseEnabledRepositories(asked.text);
+                if (!enabled.error.empty()) {
+                    enabledError = enabled.error;
+                    return;
+                }
+                listsMissing = nexus::system::repositoriesWithoutList(
+                    enabled.ids, available.repositoriesRead);
+            };
+            findMissing();
+
+            // Fetched here when it can be (0.1.63), instead of telling
+            // the person to run dnf themselves (the Asus, 1 November:
+            // `nexus install` gave up on a machine whose lists had
+            // simply never been downloaded). Since 0.2.12 also when
+            // only some are missing. Fetching lists changes no part of
+            // the system -- it is dnf's cache -- so it needs no
+            // --apply. Only for commands that are about to offer
+            // packages, and only as root: dnf writes that cache as
+            // root, and reads that need no root stay that way.
+
+            bool fetchFailed = false;
+            bool fetchedOk = false;
+            if ((available.components.empty() || !listsMissing.empty()) &&
+                offers && ::geteuid() == 0 && haveDnf) {
+
+                std::cerr << "Fetching the package lists (dnf makecache); "
+                             "this takes a moment.\n" << std::flush;
+                nexus::system::ProgramOptions options;
+                options.errors = nexus::system::ProgramOptions::Errors::Inherit;
+                const auto fetched = nexus::system::runProgram(
+                    {"dnf", "makecache", "-q"}, options);
+                if (fetched.ran && fetched.ok) {
+                    fetchedOk = true;
+                    available = repositories.load();
+                    findMissing();
+                } else {
+                    fetchFailed = true;
+                }
+            }
+
             for (const auto& skipped : available.skipped) {
                 std::cerr
                     << "Warning: skipped " << skipped.path
                     << " (" << skipped.reason << ")\n";
+            }
+
+            if (!enabledError.empty()) {
+                std::cerr
+                    << "Warning: could not ask dnf which repositories are "
+                       "on (" << enabledError << "), so Nexus cannot tell "
+                       "whether every package list is here.\n";
+            }
+
+            gListsMissing = listsMissing;
+
+            if (!available.components.empty() && !listsMissing.empty()) {
+                std::string names;
+                for (const std::string& id : listsMissing) {
+                    names += (names.empty() ? "" : ", ") + id;
+                }
+                std::cerr
+                    << "The package list of " << names
+                    << (listsMissing.size() == 1 ? " is" : " are")
+                    << " not downloaded, so Nexus cannot see what is "
+                       "there.\nAnything shown as missing below may "
+                       "simply be in "
+                    << (listsMissing.size() == 1 ? "it" : "them") << ".\n";
+                if (fetchFailed) {
+                    std::cerr << "dnf makecache did not finish; is the "
+                                 "network up? Then: sudo dnf makecache\n";
+                } else if (fetchedOk) {
+                    // dnf skips, and says nothing about, a repository
+                    // marked skip_if_unavailable that it cannot reach
+                    // (fedora-cisco-openh264, in a fedora:44
+                    // container, 25 Nov).
+                    std::cerr << "dnf could not download it just now (it "
+                                 "skips a repository it cannot reach). Is "
+                                 "the network up? Then: sudo dnf makecache\n";
+                } else if (::geteuid() != 0 && offers && haveDnf) {
+                    std::cerr << "Run it with sudo and it fetches them "
+                                 "first (nothing is installed without "
+                                 "--apply), or: sudo dnf makecache\n";
+                } else {
+                    std::cerr << "Fetch them: sudo dnf makecache\n";
+                }
             }
 
             if (!available.components.empty()) {
@@ -955,48 +1078,16 @@ int main(int argc, char** argv) {
                 // about the machine, with no hint why. On a fresh
                 // install the cache really is empty, and the honest
                 // answer is that Nexus cannot see any packages yet --
-                // not that none exist.
-                // Fetched here when it can be (0.1.63), instead of
-                // telling the person to run dnf themselves (the Asus,
-                // 1 November: `nexus install` gave up on a machine
-                // whose lists had simply never been downloaded).
-                // Fetching lists changes no part of the system -- it
-                // is dnf's cache -- so it needs no --apply. Only for
-                // commands that are about to offer packages, and only
-                // as root: dnf writes that cache as root, and reads
-                // that need no root stay that way.
-                const bool offers = command == "install" ||
-                                    command == "setup" ||
-                                    command == "options" ||
-                                    command == "source";
-                bool fetched = false;
-                if (offers && ::geteuid() == 0 &&
-                    nexus::system::commandExists("dnf")) {
-                    std::cerr << "Fetching the package lists (dnf makecache); "
-                                 "this takes a moment.\n" << std::flush;
-                    const int rc = std::system(nexus::system::inPlainLocale(
-                        "dnf makecache -q").c_str());
-                    if (rc == 0) {
-                        auto again = repositories.load();
-                        if (!again.components.empty()) {
-                            const std::size_t loadedCount =
-                                again.components.size();
-                            universe = nexus::system::mergeAvailable(
-                                universe, again.components,
-                                versionComparator());
-                            availableOnly = std::move(again.components);
-                            haveAvailable = true;
-                            fetched = true;
-                            std::cerr << "Loaded " << loadedCount
-                                      << " available packages.\n";
-                        }
-                    }
-                }
-                if (!fetched) {
+                // not that none exist. (The fetch, when it can be done,
+                // is above.)
+                {
                     std::cerr
                         << "No package lists here yet, so Nexus can only see "
                            "what is installed.\n";
-                    if (::geteuid() != 0 && offers) {
+                    if (fetchFailed) {
+                        std::cerr << "dnf makecache did not finish; is the "
+                                     "network up? Then: sudo dnf makecache\n";
+                    } else if (::geteuid() != 0 && offers) {
                         std::cerr << "Run it with sudo and it fetches them "
                                      "first (nothing is installed without "
                                      "--apply).\n";

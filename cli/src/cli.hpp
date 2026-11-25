@@ -159,6 +159,11 @@ const char* const kNtsyncConf = "/etc/modules-load.d/nexus-ntsync.conf";
 // Set once in main(), read by the commands.
 extern bool gUseRpmVersions;   // common.cpp
 extern bool gAvailableLoaded;   // install.cpp
+// Enabled repositories whose package list is not in dnf's cache
+// (0.2.12, the Acer): what is only there cannot be seen.
+extern std::vector<std::string> gListsMissing;   // install.cpp
+// "fedora" or "fedora, updates": for messages.
+std::string listsMissingNames();   // install.cpp
 
 // ---------------------------------------------------------------------
 // common.cpp

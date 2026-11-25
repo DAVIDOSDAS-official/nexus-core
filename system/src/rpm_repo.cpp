@@ -7,6 +7,7 @@
 
 #include <nexus/system/compression.hpp>
 #include <nexus/system/identity.hpp>
+#include <nexus/system/json.hpp>
 #include <nexus/system/rpm_version.hpp>
 #include <nexus/system/xml.hpp>
 
@@ -47,6 +48,81 @@ std::string findPrimaryHref(const std::string& repomd) {
     }
 
     return "";
+}
+
+std::string repositoryIdOfCacheFolder(const std::string& folder) {
+    constexpr std::size_t kHash = 16;
+
+    if (folder.size() < kHash + 2 ||
+        folder[folder.size() - kHash - 1] != '-') {
+        return folder;
+    }
+
+    for (std::size_t index = folder.size() - kHash;
+         index < folder.size(); ++index) {
+        const char c = folder[index];
+        const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+        if (!hex) {
+            return folder;
+        }
+    }
+
+    return folder.substr(0, folder.size() - kHash - 1);
+}
+
+EnabledRepositories parseEnabledRepositories(const std::string& json) {
+    EnabledRepositories result;
+
+    const JsonResult parsed = parseJson(json);
+
+    if (!parsed.error.empty()) {
+        result.error = "dnf's list of repositories could not be read: " +
+                       parsed.error;
+        return result;
+    }
+
+    if (!parsed.value.isArray()) {
+        result.error = "dnf's list of repositories is not a list";
+        return result;
+    }
+
+    for (const JsonValue& entry : parsed.value.items) {
+        const std::string id = entry["id"].asString();
+        const JsonValue& enabled = entry["is_enabled"];
+
+        // Asked for with --enabled, so a missing field counts as on;
+        // only an explicit false is left out.
+        const bool off =
+            enabled.kind == JsonValue::Kind::Bool && !enabled.boolean;
+
+        if (!id.empty() && !off) {
+            result.ids.push_back(id);
+        }
+    }
+
+    return result;
+}
+
+std::vector<std::string> repositoriesWithoutList(
+    const std::vector<std::string>& enabled,
+    const std::vector<std::string>& foldersRead
+) {
+    std::vector<std::string> read;
+    read.reserve(foldersRead.size());
+
+    for (const std::string& folder : foldersRead) {
+        read.push_back(repositoryIdOfCacheFolder(folder));
+    }
+
+    std::vector<std::string> missing;
+
+    for (const std::string& id : enabled) {
+        if (std::find(read.begin(), read.end(), id) == read.end()) {
+            missing.push_back(id);
+        }
+    }
+
+    return missing;
 }
 
 RpmRepository::RpmRepository(std::string cacheDirectory)

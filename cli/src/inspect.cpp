@@ -93,7 +93,11 @@ int commandWhatProvides(
     std::cout << "Capability:\n    " << capability << "\n\n";
 
     if (providers.empty()) {
-        std::cout << "No installed component provides this capability.\n";
+        // 0.2.12: on the Acer `nexus what-provides git` said only
+        // this, and nothing about what could be installed.
+        std::cout << "No installed component provides this capability.\n"
+                  << "To see what could be installed for it:\n\n"
+                  << "    nexus options " << capability << "\n";
         return 1;
     }
 
