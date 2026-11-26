@@ -213,6 +213,14 @@ Resolves-To: thunderbird | evolution
 Capability: pdf-annotator
 Resolves-To: xournalpp
 
+# git-core, not git (0.2.18, David, 26 Nov): Fedora's `git` adds 63
+# perl packages for git send-email, git svn and other Perl-based
+# extras; git-core is git itself, and every Nexus image already has it.
+# A capability of its own, not an alias called "git": a real package
+# named like the capability always wins over the alias (alias.cpp).
+Capability: version-control
+Resolves-To: git-core
+
 Capability: typing-tutor
 Resolves-To: ktouch
 

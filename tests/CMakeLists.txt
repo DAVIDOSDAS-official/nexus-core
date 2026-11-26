@@ -64,7 +64,11 @@ add_executable(component_test
     unit/pins_test.cpp
     unit/site_copy_test.cpp
     unit/plan_apply_test.cpp
+    unit/add_on_choices_test.cpp
 )
+
+# add_on_choices_test reads the real profiles and aliases (0.2.18).
+target_compile_definitions(component_test PRIVATE NEXUS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
 target_link_libraries(component_test
     PRIVATE

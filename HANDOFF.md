@@ -3,7 +3,7 @@
 Updated 26 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.17** (patches 1–146). **860 automated tests**: 855 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.18** (patches 1–147). **862 automated tests**: 857 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,35 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 147 (0.2.18): Xournal++ from Flathub, git-core for git.** By Claude, 26 Nov.
+- David's decision on the step-4 report: the all-add-ons plan layered
+  391 packages on the KDE image, 186 of them because Fedora's
+  `xournalpp` recommends `texlive-latex-bin` (all of texlive, ruby,
+  ~40 perl), and 63 perl packages because of the full `git`.
+- school.profile: `pdf-annotator=com.github.xournalpp.xournalpp` under
+  Flatpak, so setup installs it through `nexus app install` like
+  GeoGebra. development.profile asks for `version-control` instead of
+  `git`: `git-core` in rpm.aliases, `git` in dpkg.aliases. An alias
+  named `git` would not have worked: a real package with the asked-for
+  name always wins over the alias (core/src/alias.cpp); the first test
+  run showed exactly that.
+- **Re-measured** in a throwaway container of the KDE image (0.2.14,
+  ghcr, built 26 Nov) with `nexus setup gaming,media,development,school,
+  cybersecurity,vpn --commands` and dnf's dry run with weak
+  dependencies (what rpm-ostree layers): **391 -> 182 packages**
+  (without weak deps 238 -> 156); texlive 66 -> 0, ruby 14 -> 0, perl
+  107 -> 0; RPM items 27 -> 25, Flatpaks 6 -> 7. (The earlier 393 was
+  the 0.2.10 image and counted 2 upgrades.) git is no longer asked for
+  on the image: git-core is already there.
+- On plain fedora:44 (neither git nor git-core installed; zchunk added
+  so dnf's lists could be read) setup now plans `git-core`. Checked.
+- Test (new): `AddOnChoicesTest` (2): school takes Xournal++ from
+  Flathub; development does not ask for `git` by name, and
+  `version-control` is git-core on Fedora, git on Debian. ctest 862:
+  857 passed, 5 skipped, 0 failed (ctest-0.2.18-20261126-171526.log).
+- **Test needed** on the Acer: `sudo nexus setup school --apply`
+  installs the Xournal++ Flatpak and shows its permissions.
 
 **Patch 77 (0.1.51): first boot asks once.** One minute, then the login
 screen; a skip, no answer or no network all count as asked

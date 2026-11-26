@@ -271,3 +271,7 @@ Resolves-To: network-manager-gnome
 
 Capability: login-themes
 Resolves-To: sddm-theme-maui
+
+# Debian's git is git itself (0.2.18; Fedora's is git-core).
+Capability: version-control
+Resolves-To: git
