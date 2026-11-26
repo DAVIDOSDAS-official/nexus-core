@@ -41,6 +41,7 @@ add_executable(component_test
     unit/rpm_version_test.cpp
     unit/xml_test.cpp
     unit/rpm_source_test.cpp
+    unit/network_firmware_test.cpp
     unit/rpm_repo_test.cpp
     unit/rpm_database_test.cpp
     unit/plan_check_test.cpp
@@ -83,6 +84,11 @@ add_executable(parser_fuzz fuzz/parser_fuzz.cpp)
 target_link_libraries(parser_fuzz PRIVATE nexus_core nexus_system nexus_hardware)
 add_test(NAME ParserFuzz COMMAND parser_fuzz)
 set_tests_properties(ParserFuzz PROPERTIES TIMEOUT 600)
+
+# nexus doctor names a network card with no driver and the firmware
+# file the kernel asked for (0.2.14, the Acer).
+add_test(NAME DoctorNetworkCard
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/doctor-network-card-check.sh $<TARGET_FILE:nexus>)
 
 # The image carries Wi-Fi, graphics and sound firmware, and the build
 # checks each arrived (0.2.13, the Acer: an AX211 with no Wi-Fi).

@@ -5,6 +5,8 @@
 
 #include "cli.hpp"
 
+#include <nexus/system/network_firmware.hpp>
+
 #include <thread>
 
 namespace nexus_cli {
@@ -498,6 +500,98 @@ nexus::Finding checkServices() {
     return f;
 }
 
+// A network card with no driver (0.2.14, the Acer, 25 Nov 2026: an
+// Intel AX211 with no Wi-Fi at all, because its firmware file was not
+// in the image; it took an hour to find). One finding per such card,
+// naming the firmware the kernel asked for when its log says.
+// Nothing when lspci is not there (it is in the image: pciutils).
+std::vector<nexus::Finding> checkNetworkCards() {
+    std::vector<nexus::Finding> findings;
+    if (!nexus::system::commandExists("lspci")) return findings;
+
+    nexus::system::ProgramOptions options;
+    options.input = "";
+    options.timeoutSeconds = 20;
+    const auto listed =
+        nexus::system::runProgram({"lspci", "-D", "-nnk"}, options);
+    if (!listed.ran || !listed.ok) return findings;
+
+    const auto cards = nexus::system::parseLspciNetworkCards(listed.text);
+    if (cards.empty()) return findings;
+
+    std::vector<nexus::system::NetworkCard> broken;
+    for (const auto& card : cards) {
+        if (card.driverInUse.empty()) broken.push_back(card);
+    }
+
+    if (broken.empty()) {
+        nexus::Finding f;
+        f.check = "Network cards";
+        f.health = nexus::Health::Ok;
+        f.detail = std::to_string(cards.size()) +
+                   (cards.size() == 1 ? " card, with its driver."
+                                      : " cards, each with its driver.");
+        return {f};
+    }
+
+    // Read once, only when needed. wheel members can usually read the
+    // kernel log; anyone else gets an empty answer and is told what to
+    // run instead.
+    const auto journal = nexus::system::runProgram(
+        {"journalctl", "-k", "-b", "--no-pager", "-o", "cat"}, options);
+    const bool logRead = journal.ran && journal.ok && !journal.text.empty();
+
+    for (const auto& card : broken) {
+        const auto log = logRead
+            ? nexus::system::readCardLog(journal.text, card.address)
+            : nexus::system::CardLog{};
+
+        nexus::Finding f;
+        f.check = "Network card";
+        f.health = nexus::Health::Problem;
+        f.detail = std::string(card.wireless() ? "Wi-Fi" : "Ethernet") +
+                   " card " +
+                   nexus::system::printable(nexus::system::cardName(card, log)) +
+                   " has no driver";
+
+        if (!log.missingFirmware.empty()) {
+            f.detail += ": the firmware file " +
+                        nexus::system::printable(log.missingFirmware) +
+                        " is missing.";
+            // The Nexus way to add it (David, 26 Nov), rather than
+            // rpm-ostree by hand: it shows the plan, and says when a
+            // restart is needed.
+            f.suggestion =
+                nexus::system::firmwareProviderCommand(log.missingFirmware) +
+                "   (names the package; then: sudo nexus install"
+                " <package> --apply)";
+        } else if (!logRead) {
+            f.detail += ". The kernel log, which would say why, could "
+                        "not be read.";
+            f.suggestion = "sudo journalctl -k -b | grep -i firmware";
+        } else {
+            f.detail += ", and the kernel log names no missing firmware.";
+            f.suggestion = "lspci -nnk";
+        }
+
+        // The commands above need the internet, and this card was the
+        // way to it (the Acer had no other: David got online over USB
+        // tethering). Said when no network card has its driver.
+        if (broken.size() == cards.size()) {
+            f.examples.push_back(
+                "No network card here works, and the command below "
+                "needs the internet.");
+            f.examples.push_back(
+                "Get online first: USB tethering from a phone, or an "
+                "Ethernet cable (a USB Ethernet adapter if there is no port).");
+        }
+
+        findings.push_back(std::move(f));
+    }
+
+    return findings;
+}
+
 }  // namespace
 
 int commandDoctor(
@@ -672,6 +766,7 @@ int commandDoctor(
     findings.push_back(checkMemory());
     findings.push_back(checkStorage());
     findings.push_back(checkServices());
+    for (auto& card : checkNetworkCards()) findings.push_back(std::move(card));
 
     if (havePackages && !source.incomplete.empty()) {
         // Not judged. Every "nothing installed satisfies this" would be

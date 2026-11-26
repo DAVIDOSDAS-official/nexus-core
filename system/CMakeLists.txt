@@ -29,6 +29,7 @@ add_library(nexus_system
     src/language.cpp
     src/update.cpp
     src/rpm_source.cpp
+    src/network_firmware.cpp
     src/rpm_repo.cpp
     src/rpm_database.cpp
     src/alias_file.cpp

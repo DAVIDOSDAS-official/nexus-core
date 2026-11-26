@@ -3,7 +3,7 @@
 Updated 25 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.13** (patches 1–142). **846 automated tests**: 841 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.14** (patches 1–143). **853 automated tests**: 848 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1493,6 +1493,52 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
 - Not verified here: the real rpm-ostree, dnf, firewalld, podman,
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
+
+**Patch 143 (0.2.14): `nexus doctor` names a network card with no driver.** By Claude, 26 Nov.
+- The Acer's missing Wi-Fi took an hour to find (25 Nov). Now doctor
+  reads `lspci -D -nnk`, and for a network controller (class 0200 or
+  0280) with no "Kernel driver in use" reads the kernel log
+  (`journalctl -k -b -o cat`) for that card's address. It reports a
+  Problem: "Wi-Fi card Intel Wi-Fi 6E AX211 160MHz has no driver: the
+  firmware file iwlwifi-so-a0-gf-a0-89 is missing", with
+  `try: dnf repoquery --whatprovides '/usr/lib/firmware/*iwlwifi-so-a0-gf-a0-89*'
+  (names the package; then: sudo nexus install <package> --apply)` --
+  the Nexus way, not rpm-ostree by hand (David, 26 Nov). When no
+  network card has its driver, two lines more: the command needs the
+  internet, so get online first (USB tethering from a phone, or an
+  Ethernet cable or USB Ethernet adapter), as David did on the Acer.
+  Without the log: it says so and suggests
+  `sudo journalctl -k -b | grep -i firmware`. Cards with their driver:
+  one ok line. Both programs run through runProgram (argument vector).
+- The name comes from the driver's "Detected ..." line when there is
+  one: Pop!_OS's PCI list calls the subsystem only "Device [8086:0094]".
+- Found while checking: the brief's `--whatprovides '*<file>*'` finds
+  nothing in dnf5; a pattern must start with "/" to search file lists
+  (fedora:44 container: the "/" form names iwlwifi-mvm-firmware,
+  realtek-firmware for rtw89/..., brcmfmac-firmware). dnf cannot tell
+  offline either (its cache has no file lists), so the online command
+  is suggested and nothing is looked up.
+- Text from the log reaches the screen through printable(), and a
+  command only for a plain file name (letters, digits, . _ - + /, no
+  "..", no leading / or -).
+- Pure parsing in `system/network_firmware.cpp`. Tests
+  `NetworkFirmwareTest.*` (6): the Acer's real lspci under Pop!_OS
+  (working), the same without the driver line, the kernel log word for
+  word from the brief, a Realtek/Broadcom failed load, a card with no
+  log line, other cards' lines, hostile names. ctest `DoctorNetworkCard`
+  runs `nexus doctor` with stand-in lspci and journalctl: broken and the
+  only card (get online first is said; nexus install, not rpm-ostree),
+  log unreadable, broken beside a working Ethernet card (get online is
+  not said), working. With the check taken out it failed all its
+  assertions; with only the get-online lines taken out, that one. On
+  this machine (the Acer, Pop!_OS) doctor says "[ ok ] Network cards
+  1 card, with its driver." ctest 853 of 853 with no failure.
+- Test logs are now kept (David, 26 Nov): every ctest run writes
+  `--output-log` to ~/Documents/nexus-test-logs/ctest-<version>-<time>.log
+  (outside the repo). This one: ctest-0.2.14-20261126-094601.log.
+- **Needs real hardware:** on a Nexus machine without the firmware
+  (remove iwlwifi-mvm-firmware from a test install, or a Preview 3
+  install on the Acer before updating), `nexus doctor` names it.
 
 **Patch 142 (0.2.13): Intel Wi-Fi, Bluetooth and sound firmware in the image.** By Claude, 25 Nov.
 - The Acer (Intel AX211, 8086:51f1): no Wi-Fi on a fresh Preview 3
