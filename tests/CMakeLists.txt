@@ -84,6 +84,13 @@ target_link_libraries(parser_fuzz PRIVATE nexus_core nexus_system nexus_hardware
 add_test(NAME ParserFuzz COMMAND parser_fuzz)
 set_tests_properties(ParserFuzz PROPERTIES TIMEOUT 600)
 
+# The image carries Wi-Fi, graphics and sound firmware, and the build
+# checks each arrived (0.2.13, the Acer: an AX211 with no Wi-Fi).
+add_test(NAME FirmwareInImage
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/firmware-in-image-check.sh ${PROJECT_SOURCE_DIR}/image/Containerfile)
+add_test(NAME FirmwareInImageSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/firmware-in-image-check.sh --self-test ${PROJECT_SOURCE_DIR}/image/Containerfile)
+
 # A repository whose package list dnf has not downloaded is named, and
 # what is only there is not called unavailable (0.2.12, the Acer).
 add_test(NAME SetupMissingLists

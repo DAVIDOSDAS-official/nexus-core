@@ -3,7 +3,7 @@
 Updated 25 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.12** (patches 1–141). **844 automated tests**: 839 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.13** (patches 1–142). **846 automated tests**: 841 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1494,6 +1494,39 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
 
+**Patch 142 (0.2.13): Intel Wi-Fi, Bluetooth and sound firmware in the image.** By Claude, 25 Nov.
+- The Acer (Intel AX211, 8086:51f1): no Wi-Fi on a fresh Preview 3
+  install; the kernel needed iwlwifi-so-a0-gf-a0-89.ucode and had none.
+  `sudo rpm-ostree install iwlwifi-mvm-firmware` and a reboot fixed it
+  there (confirmed by David).
+- Checked, not assumed (25 Nov): all twelve candidates exist in Fedora
+  44 (20261019-1.fc44, updates) and hold what their names say; the
+  Acer's file is in iwlwifi-mvm-firmware. Fedora's bootc base, and so
+  the published 0.2.10 image, already has nine of them (Realtek,
+  MediaTek, Atheros, Broadcom Wi-Fi; AMD, Intel, NVIDIA graphics;
+  Intel, Cirrus sound) but none of Intel's Wi-Fi: linux-firmware only
+  recommends the split packages.
+- Added in the `os` stage (both editions), from Fedora only:
+  iwlwifi-mvm, iwlwifi-mld (Wi-Fi 7), iwlbluetooth, iwlwifi-dvm,
+  iwlegacy, and alsa-sof-firmware (sound on recent Intel laptops,
+  David's choice, 26 Nov). mld and bluetooth are hard requirements of
+  mvm. The step ends with `rpm -q` for these six and the nine from the
+  base, so a build without one fails.
+- Size: on fedora-bootc:44 this step takes /usr/lib/firmware from 311
+  to 425 MiB (+114 MiB; the files are already xz-compressed, so the
+  image and ISO grow by about that).
+- Tests: ctest `FirmwareInImage` (fails if a name leaves the install or
+  the rpm -q) and `FirmwareInImageSelfTest` (a copy without
+  iwlwifi-mvm-firmware in each place must fail). The firmware step cut
+  from the Containerfile was built on quay.io/fedora/fedora-bootc:44
+  here: passed, all 15 rpm -q, the Acer's file present. The whole image
+  was not built here (the weekly workflow does). ctest 846 of 846 with
+  no failure. One earlier full run failed `NoApplyChangesNothing`; its
+  output was overwritten before it was read, so why is not known. It
+  passed alone right after and in the next full run (see the "Later"
+  note under Next).
+- **Needs real hardware:** a fresh install on the Acer has Wi-Fi with
+  no extra step (Preview 4 checklist).
 **Patch 141 (0.2.12): setup sees every repository, or says which it cannot.** By Claude, 25 Nov.
 - The Acer (fresh Preview 3, updated to 0.2.10): `nexus setup` with
   every add-on said "Satisfied: 9 of 44" and "nothing available

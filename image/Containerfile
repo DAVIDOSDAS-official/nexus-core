@@ -281,6 +281,58 @@ RUN set -eu; \
     rpm -q generic-logos; \
     dnf clean all
 
+# Firmware for common hardware (0.2.13). The Acer, 25 Nov 2026: a
+# fresh Preview 3 install had no Wi-Fi at all. Its Intel AX211
+# (8086:51f1) needs iwlwifi-so-a0-gf-a0-89.ucode; the kernel said "no
+# suitable firmware found!" and NetworkManager saw no Wi-Fi device.
+# `sudo rpm-ostree install iwlwifi-mvm-firmware` over USB tethering
+# and a reboot fixed it.
+#
+# Fedora splits firmware into packages. Checked 25 Nov in a fedora:44
+# container (all 20261019-1.fc44) and in the published 0.2.10 image:
+# Fedora's bootc base already brings Realtek, MediaTek, Atheros and
+# Broadcom Wi-Fi, AMD, Intel and NVIDIA graphics, and Intel and Cirrus
+# sound firmware, but none of Intel's Wi-Fi. So only Intel's is added:
+#   iwlwifi-mvm-firmware   Intel Wi-Fi 7260 to AX211 (the Acer's file)
+#   iwlwifi-mld-firmware   Intel Wi-Fi 7 (BE200 and later)
+#   iwlbluetooth-firmware  Bluetooth on the same Intel cards
+#   iwlwifi-dvm-firmware   Intel Wi-Fi 1000 to 6000 series
+#   iwlegacy-firmware      Intel 3945 and 4965
+#   alsa-sof-firmware      sound on recent Intel laptops (Sound Open
+#                          Firmware), 10.8 MB; not in the base either
+# mld and bluetooth are hard requirements of mvm; named so the intent
+# is written down. On fedora-bootc:44 this step takes
+# /usr/lib/firmware from 311 to 425 MiB, +114 MiB, the files
+# already xz-compressed (26 Nov). From Fedora only: before RPM Fusion is enabled.
+#
+# The rpm -q names these and the nine the base brings, so the build
+# fails if one did not arrive or the base stops bringing it. ctest
+# FirmwareInImage fails if a name leaves either list.
+RUN dnf install -y --setopt=install_weak_deps=False \
+        iwlwifi-mvm-firmware \
+        iwlwifi-mld-firmware \
+        iwlbluetooth-firmware \
+        iwlwifi-dvm-firmware \
+        iwlegacy-firmware \
+        alsa-sof-firmware \
+    && rpm -q \
+        iwlwifi-mvm-firmware \
+        iwlwifi-mld-firmware \
+        iwlbluetooth-firmware \
+        iwlwifi-dvm-firmware \
+        iwlegacy-firmware \
+        alsa-sof-firmware \
+        realtek-firmware \
+        mt7xxx-firmware \
+        atheros-firmware \
+        brcmfmac-firmware \
+        amd-gpu-firmware \
+        intel-gpu-firmware \
+        nvidia-gpu-firmware \
+        intel-audio-firmware \
+        cirrus-audio-firmware \
+    && dnf clean all
+
 # RPM Fusion, enabled on every image.
 #
 # Fedora ships only what it can legally and freely ship, so Steam, the
