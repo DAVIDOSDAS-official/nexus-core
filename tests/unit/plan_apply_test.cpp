@@ -11,6 +11,7 @@
 #include <nexus/system/process.hpp>
 
 #include <nexus/system/plan_apply.hpp>
+#include <nexus/system/plan_check.hpp>
 
 using nexus::system::ApplyOutcome;
 using nexus::system::layerWithRpmOstree;
@@ -183,4 +184,64 @@ TEST(PlanApplyTest, AnOstreeSystemIsImageBasedWithoutAUsrMountPoint) {
         EXPECT_FALSE(nexus::system::isImageBasedAt(root.string()));
     }
     fs::remove_all(base);
+}
+
+// 0.2.16, the Acer, 26 Nov: `sudo nexus setup <every add-on> --apply`
+// on the image layered each package in its own rpm-ostree transaction;
+// each one printed the whole layer (423 packages) and asked again,
+// about 30 times over an hour. On the image every package is now one
+// Layer step; Flatpaks stay one each, because each one's permissions
+// need their own yes. Elsewhere one package per step, as before.
+TEST(PlanApplyTest, SetupLayersEveryPackageInOneTransactionOnTheImage) {
+    using nexus::system::SetupStep;
+    std::vector<std::string> packages;
+    for (int i = 0; i < 30; ++i) packages.push_back("package" + std::to_string(i));
+    const std::vector<std::string> flatpaks{"com.valvesoftware.Steam", "org.videolan.VLC"};
+
+    const auto image = nexus::system::planSetupSteps(packages, flatpaks, true);
+    std::size_t layers = 0;
+    for (const auto& step : image) layers += step.kind == SetupStep::Kind::Layer;
+    EXPECT_EQ(layers, 1u);
+    ASSERT_EQ(image.size(), 3u);
+    EXPECT_EQ(image[0].kind, SetupStep::Kind::Layer);
+    EXPECT_EQ(image[0].names, packages);
+    EXPECT_EQ(image[1].kind, SetupStep::Kind::Flatpak);
+    EXPECT_EQ(image[1].names, std::vector<std::string>{"com.valvesoftware.Steam"});
+    EXPECT_EQ(image[2].kind, SetupStep::Kind::Flatpak);
+    EXPECT_EQ(image[2].names, std::vector<std::string>{"org.videolan.VLC"});
+
+    // Only Flatpaks: no empty rpm-ostree transaction.
+    const auto onlyApps = nexus::system::planSetupSteps({}, flatpaks, true);
+    ASSERT_EQ(onlyApps.size(), 2u);
+    EXPECT_EQ(onlyApps[0].kind, SetupStep::Kind::Flatpak);
+
+    const auto mutableSystem = nexus::system::planSetupSteps(packages, flatpaks, false);
+    ASSERT_EQ(mutableSystem.size(), 32u);
+    for (std::size_t i = 0; i < 30; ++i) {
+        EXPECT_EQ(mutableSystem[i].kind, SetupStep::Kind::Package);
+        EXPECT_EQ(mutableSystem[i].names, std::vector<std::string>{packages[i]});
+    }
+}
+
+// The combined plan is one dry run: rpm-ostree is asked once, with
+// every name as its own argument and the options the layering uses.
+// A name that is not a package name asks nothing.
+TEST(PlanApplyTest, TheCombinedLayerPlanAsksRpmOstreeOnceWithEveryName) {
+    const StandIns standIns;
+    standIns.tool("rpm-ostree", 0);
+    standIns.tool("rpm", 0);
+
+    nexus::system::checkPlanWithRpmOstree(
+        std::vector<std::string>{"git", "make", "cmake", "libstdc++"}, {});
+    EXPECT_EQ(standIns.calledWith("rpm-ostree"),
+              (std::vector<std::string>{"install", "--dry-run", "--idempotent",
+                                        "--allow-inactive", "git", "make", "cmake",
+                                        "libstdc++"}));
+
+    std::filesystem::remove(standIns.dir / "rpm-ostree.args");
+    const auto refused = nexus::system::checkPlanWithRpmOstree(
+        std::vector<std::string>{"git", "x;touch /tmp/nexus-poc"}, {});
+    EXPECT_EQ(refused.agreement, nexus::system::PlanAgreement::Unavailable);
+    EXPECT_FALSE(standIns.called("rpm-ostree"));
+    EXPECT_FALSE(std::filesystem::exists("/tmp/nexus-poc"));
 }

@@ -142,6 +142,14 @@ PlanCheck checkPlanWithDnf(
     const std::set<std::string>& expected
 );
 
+// Several names in one dry run (0.2.16, the Acer: setup asked once per
+// add-on item). Every name is checked (isPackageName); one that is not
+// a package name makes the check Unavailable, and nothing is run.
+PlanCheck checkPlanWithDnf(
+    const std::vector<std::string>& requested,
+    const std::set<std::string>& expected
+);
+
 // What rpm-ostree would layer for `requested`, against the packages
 // approved (0.1.91, round-4 audit M3). On the image, dnf only checks
 // the plan; rpm-ostree carries it out, with its own resolver, and it
@@ -155,6 +163,13 @@ PlanCheck checkPlanWithDnf(
 // lists the whole layer even when nothing changes).
 PlanCheck checkPlanWithRpmOstree(
     const std::string& requested,
+    const std::set<std::string>& approvedKeys
+);
+
+// Several names, one `rpm-ostree install --dry-run` (0.2.16): what one
+// transaction holding all of them would layer.
+PlanCheck checkPlanWithRpmOstree(
+    const std::vector<std::string>& requested,
     const std::set<std::string>& approvedKeys
 );
 
@@ -225,6 +240,16 @@ struct ApplyDecision {
 // or nullptr where nothing is layered.
 ApplyDecision decideInstall(
     const std::string& requested,
+    const std::set<std::string>& expected,
+    const PlanCheck& manager,
+    const PlanCheck* layer,
+    bool assumeYes
+);
+
+// The same rule for several names installed together (0.2.16): the
+// package manager's list must contain every one of them.
+ApplyDecision decideInstall(
+    const std::vector<std::string>& requested,
     const std::set<std::string>& expected,
     const PlanCheck& manager,
     const PlanCheck* layer,

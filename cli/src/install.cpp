@@ -1021,4 +1021,250 @@ int commandPlan(
     return 0;
 }
 
+// Every package `nexus setup` chose, layered in ONE rpm-ostree
+// transaction (0.2.16, the Acer, 26 Nov: setup with every add-on ran
+// commandInstall once per item, and each rpm-ostree transaction
+// recomputed and printed the whole layer -- 423 packages -- and asked
+// again; about 30 identical walls and 30 prompts, over an hour).
+//
+// The same checks as commandInstall, asked once for the set: Nexus's
+// plan, dnf's dry run, rpm-ostree's dry run, the same decideInstall
+// rule. One list is shown, one question asked, one deployment written,
+// one line in the history.
+int commandInstallLayered(
+    const nexus::AliasTable& aliases,
+    const std::vector<Component>& universe,
+    const std::vector<Component>& installed,
+    const std::vector<std::string>& names,
+    const std::string& architecture,
+    bool assumeYes,
+    const std::string& invocation
+) {
+    if (names.empty()) {
+        return 0;
+    }
+
+    nexus::SolverRequest request;
+    request.architecture = architecture;
+    for (const std::string& name : names) {
+        request.requirements.push_back(
+            aliases.expand(nexus::Requirement(nexus::Constraint(name))));
+    }
+
+    const auto solution = buildSolver(universe).solve(request);
+
+    if (solution.status != nexus::SolverStatus::Success) {
+        std::cout << "Cannot be resolved together: " << solution.reason << "\n";
+        if (!solution.blockedOn.empty()) {
+            std::cout << "\nBlocked on:\n    " << solution.blockedOn << "\n";
+        }
+        std::cout << "\nNothing has been changed.\n";
+        return 1;
+    }
+
+    std::set<std::string> here;
+    for (const Component& component : installed) {
+        here.insert(component.name() + ":" + component.architecture());
+    }
+
+    std::set<std::string> expected;
+    std::uint64_t download = 0;
+    std::uint64_t onDisk = 0;
+    bool sizesKnown = true;
+
+    for (const std::string& id : solution.selected) {
+        for (const Component& component : universe) {
+            if (component.id() != id) {
+                continue;
+            }
+            if (here.count(component.name() + ":" + component.architecture()) == 0) {
+                expected.insert(component.name());
+                if (component.downloadSize() == 0) {
+                    sizesKnown = false;
+                }
+                download += component.downloadSize();
+                onDisk += component.installedSize();
+            }
+            break;
+        }
+    }
+
+    std::cout << "\n=== " << names.size()
+              << " package(s), layered together in one rpm-ostree transaction ===\n\n";
+    for (const std::string& name : names) {
+        std::cout << "    " << name << "\n";
+    }
+    std::cout << "\n  New         " << expected.size()
+              << " package(s) in Nexus's plan, counting what they need\n";
+    if (download > 0) {
+        std::cout << "  Download    " << (sizesKnown ? "" : "at least ")
+                  << humanBytes(download) << "\n";
+    }
+    if (onDisk > 0) {
+        std::cout << "  On disk     about " << humanBytes(onDisk) << "\n";
+    }
+    std::cout << "  Restart     needed: added packages take effect the next time "
+                 "the machine starts\n";
+
+    const auto check = nexus::system::checkPlanWithDnf(names, expected);
+
+    switch (check.agreement) {
+        case nexus::system::PlanAgreement::Agrees:
+            std::cout << "  Checked     dnf agrees with this plan\n";
+            break;
+        case nexus::system::PlanAgreement::Differs:
+            std::cout << "  Checked     dnf agrees, with its own list of "
+                      << check.theirs.size() << " package(s)\n";
+            break;
+        case nexus::system::PlanAgreement::Refused:
+            std::cout << "\ndnf refuses this plan:\n";
+            for (const std::string& message : check.refusal) {
+                std::cout << "    " << message << "\n";
+            }
+            break;
+        case nexus::system::PlanAgreement::Unavailable:
+            std::cout << "  Checked     dnf could not be asked; the plan is unchecked\n";
+            break;
+    }
+
+    nexus::system::PlanCheck layer;
+    if (check.agreement == nexus::system::PlanAgreement::Agrees ||
+        check.agreement == nexus::system::PlanAgreement::Differs) {
+        layer = nexus::system::checkPlanWithRpmOstree(names, check.changes.installKeys);
+        switch (layer.agreement) {
+            case nexus::system::PlanAgreement::Agrees:
+                std::cout << "  Layered     rpm-ostree adds the same "
+                          << layer.theirs.size() << " package(s)\n";
+                break;
+            case nexus::system::PlanAgreement::Differs:
+                std::cout << "  Layered     rpm-ostree would add " << layer.theirs.size()
+                          << " package(s), " << layer.onlyTheirs.size()
+                          << " of them not in dnf's list\n"
+                             "              (weak dependencies and its own rules; "
+                             "marked + below)\n";
+                break;
+            case nexus::system::PlanAgreement::Refused:
+                std::cout << "\nrpm-ostree refuses this plan:\n";
+                for (const std::string& message : layer.refusal) {
+                    std::cout << "    " << message << "\n";
+                }
+                break;
+            case nexus::system::PlanAgreement::Unavailable:
+                std::cout << "  Layered     rpm-ostree could not be asked; "
+                             "the plan cannot be applied\n";
+                break;
+        }
+        if (layer.agreement == nexus::system::PlanAgreement::Agrees ||
+            layer.agreement == nexus::system::PlanAgreement::Differs) {
+            printLayerMoves(layer, "              ");
+        }
+    }
+
+    const auto decision = nexus::system::decideInstall(names, expected, check, &layer, assumeYes);
+
+    if (!decision.allowed) {
+        std::cout << "\nRefusing to apply: " << decision.reason << ".\n"
+                  << "Nothing has been changed.\n";
+        return 1;
+    }
+
+    if (!nexus::system::haveRootPrivileges()) {
+        std::cout << "\nInstalling needs root. Re-run with sudo:\n"
+                  << "    sudo " << invocation << "\n\nNothing has been changed.\n";
+        return 1;
+    }
+
+    // The whole list once: what rpm-ostree will add, every name of it,
+    // with what it adds beyond dnf's list marked rather than listed a
+    // second time.
+    const std::set<std::string> extra(layer.onlyTheirs.begin(), layer.onlyTheirs.end());
+    std::cout << "\nWould layer " << decision.willChange.size() << " package(s):\n";
+    for (const std::string& name : decision.willChange) {
+        std::cout << "  " << (extra.count(name) ? "+ " : "  ") << name << "\n";
+    }
+    if (!decision.alsoChanges.empty()) {
+        std::cout << "\nAnd would also:\n";
+        for (const std::string& line : decision.alsoChanges) {
+            std::cout << "    " << line << "\n";
+        }
+    }
+
+    if (!assumeYes) {
+        std::string answer;
+        if (decision.typedConfirmation) {
+            std::cout << "\nThis changes more than it adds. Type 'yes' to confirm: ";
+            std::getline(std::cin, answer);
+            if (answer != "yes") {
+                std::cout << "Nothing has been changed.\n";
+                return 1;
+            }
+        } else if (decision.defaultNo) {
+            std::cout << "\nThis list is longer than Nexus's own plan. "
+                         "Layer all of it in one transaction? [y/N] ";
+            std::getline(std::cin, answer);
+            if (!(answer == "y" || answer == "Y" || answer == "yes")) {
+                std::cout << "Nothing has been changed.\n";
+                return 1;
+            }
+        } else {
+            std::cout << "\nLayer all of it in one transaction? [Y/n] ";
+            std::getline(std::cin, answer);
+            if (!(answer.empty() || answer == "y" || answer == "Y" || answer == "yes")) {
+                std::cout << "Nothing has been changed.\n";
+                return 1;
+            }
+        }
+    } else {
+        std::cout << "\n-y given: going ahead with rpm-ostree's list of "
+                  << decision.willChange.size() << " package(s).\n";
+    }
+
+    nexus::system::TransactionRecord record;
+    record.when = nexus::system::currentTimestamp();
+    std::string joined;
+    for (const std::string& name : names) {
+        joined += (joined.empty() ? "" : " ") + name;
+    }
+    record.request = "setup: " + joined;
+    record.resolved = joined;
+    record.packages = decision.willChange;
+
+    const std::string log = nexus::system::defaultTransactionLog();
+    const std::string marker = nexus::system::beginTransaction(log, record);
+
+    std::cout << "\nHanding the plan to rpm-ostree, in one transaction.\n\n";
+
+    const auto applied = nexus::system::layerWithRpmOstree(names);
+
+    for (const std::string& line : applied.output) {
+        std::cout << line << "\n";
+    }
+
+    record.outcome = toString(applied.outcome);
+    record.exitCode = applied.exitCode;
+    record.succeeded = applied.outcome == nexus::system::ApplyOutcome::Applied;
+    if (applied.outcome == nexus::system::ApplyOutcome::Staged) {
+        record.outcome += " (rpm-ostree's confirmed list; not compared with the machine "
+                          "until it starts the new deployment)";
+    }
+
+    if (!nexus::system::finishTransaction(log, marker, record)) {
+        std::cerr << "\nWarning: could not write the transaction record to " << log << ".\n";
+    }
+
+    if (applied.outcome == nexus::system::ApplyOutcome::Staged) {
+        std::cout << "\nStaged. None of it is in effect yet.\n\n"
+                  << "    systemctl reboot         boot into it\n"
+                  << "    rpm-ostree status        what is waiting\n"
+                  << "    rpm-ostree rollback      after rebooting, if it is worse\n\n"
+                  << "The deployment you are running now stays bootable.\n";
+        return 0;
+    }
+
+    std::cout << "\nrpm-ostree did not complete (exit " << applied.exitCode << ").\n"
+              << "Nothing was layered: it is one transaction, so none of it or all "
+                 "of it.\nThe messages above are rpm-ostree's own.\n";
+    return 1;
+}
+
 }  // namespace nexus_cli

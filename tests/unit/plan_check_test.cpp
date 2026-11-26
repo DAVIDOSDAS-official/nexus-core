@@ -652,3 +652,27 @@ TEST(PlanCheckTest, EnterIsNoWhenTheListIsLongerThanNexussOwnPlan) {
     more.theirs = {"vlc", "vlc-libs", "extra"};
     EXPECT_TRUE(decideInstall("vlc", {"vlc", "vlc-libs"}, more, nullptr, false).defaultNo);
 }
+
+// 0.2.16: several names installed together. The package manager's list
+// must contain every one of them; leaving one out is a different plan.
+TEST(PlanCheckTest, ACombinedPlanMustContainEveryNameAskedFor) {
+    PlanCheck dnf;
+    dnf.agreement = PlanAgreement::Differs;
+    dnf.theirs = {"git", "make", "cmake", "libuv"};
+    PlanCheck layer;
+    layer.agreement = PlanAgreement::Differs;
+    layer.theirs = {"git", "make", "cmake", "libuv", "perl-Git"};
+
+    const std::vector<std::string> asked{"git", "make", "cmake"};
+    const auto d = nexus::system::decideInstall(asked, {"git", "make", "cmake"}, dnf, &layer, false);
+    EXPECT_TRUE(d.allowed);
+    EXPECT_EQ(d.willChange, layer.theirs);
+    EXPECT_TRUE(d.defaultNo);
+
+    const std::vector<std::string> more{"git", "make", "cmake", "ninja-build"};
+    const auto missing = nexus::system::decideInstall(more, {}, dnf, &layer, false);
+    EXPECT_FALSE(missing.allowed);
+    EXPECT_NE(missing.reason.find("ninja-build"), std::string::npos);
+
+    EXPECT_FALSE(nexus::system::decideInstall(std::vector<std::string>{}, {}, dnf, &layer, false).allowed);
+}

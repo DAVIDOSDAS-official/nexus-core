@@ -389,6 +389,11 @@ int commandSetup(
 
     const std::size_t total = wanted.size() + wantedFlatpaks.size();
 
+    // 0.2.16: on the image, every package in one rpm-ostree transaction.
+    const bool layering = gUseRpmVersions && nexus::system::isImageBased();
+    const auto steps =
+        nexus::system::planSetupSteps(wanted, wantedFlatpaks, layering);
+
     if (total == 0) {
         // Nothing to install is two different situations, and calling
         // both of them success told somebody their machine was
@@ -433,26 +438,40 @@ int commandSetup(
         std::cout
             << "\nWhat this would run:\n\n";
 
-        for (const std::string& name : wanted) {
-            std::cout
-                << "    sudo "
-                << (gUseRpmVersions ? "dnf" : "apt-get")
-                << " install "
-                << (gUseRpmVersions
-                        ? "--setopt=install_weak_deps=False "
-                        : "--no-install-recommends ")
-                << name << "\n";
+        for (const auto& step : steps) {
+            using Kind = nexus::system::SetupStep::Kind;
+            if (step.kind == Kind::Layer) {
+                std::cout << "    sudo rpm-ostree install --idempotent --allow-inactive";
+                for (const std::string& name : step.names) {
+                    std::cout << " " << name;
+                }
+                std::cout << "\n";
+            } else if (step.kind == Kind::Package) {
+                std::cout
+                    << "    sudo "
+                    << (gUseRpmVersions ? "dnf" : "apt-get")
+                    << " install "
+                    << (gUseRpmVersions
+                            ? "--setopt=install_weak_deps=False "
+                            : "--no-install-recommends ")
+                    << step.names.front() << "\n";
+            } else {
+                std::cout
+                    << "    sudo flatpak install --system flathub "
+                    << step.names.front() << "\n";
+            }
         }
 
-        for (const std::string& application : wantedFlatpaks) {
+        if (layering) {
             std::cout
-                << "    sudo flatpak install --system flathub "
-                << application << "\n";
+                << "\nThe packages in one transaction: rpm-ostree writes one new "
+                   "deployment\neither way, so all of them or none. Each Flatpak "
+                   "on its own.\n";
+        } else {
+            std::cout
+                << "\nOne at a time on purpose: if the fourth fails the "
+                << "first three\nstill happened, and you can see which.\n";
         }
-
-        std::cout
-            << "\nOne at a time on purpose: if the fourth fails the "
-            << "first three\nstill happened, and you can see which.\n";
 
         return 0;
     }
@@ -489,7 +508,10 @@ int commandSetup(
         return 1;
     }
 
-    if (!assumeYes) {
+    // On the image the packages' full list is shown and asked once, in
+    // commandInstallLayered, and each Flatpak asks on its own: a
+    // question here first would be a second one for the same thing.
+    if (!assumeYes && !layering) {
         std::cout
             << "\nInstall " << total
             << " thing(s)? Each is shown in full and asked again before"
@@ -511,7 +533,29 @@ int commandSetup(
     std::size_t done = 0;
     std::vector<std::string> failed;
 
-    for (const std::string& name : wanted) {
+    using Kind = nexus::system::SetupStep::Kind;
+
+    for (const auto& step : steps) {
+        if (step.kind != Kind::Layer) {
+            continue;
+        }
+        const int status = commandInstallLayered(
+            aliases, universe, installed, step.names, architecture,
+            assumeYes, invocation);
+        for (const std::string& name : step.names) {
+            if (status == 0) {
+                done += 1;
+            } else {
+                failed.push_back(name);
+            }
+        }
+    }
+
+    for (const auto& step : steps) {
+        if (step.kind != Kind::Package) {
+            continue;
+        }
+        const std::string& name = step.names.front();
         std::cout << "\n=== " << name << " ===\n";
 
         // Each item asks on its own, with its full list (0.1.91,
@@ -538,7 +582,11 @@ int commandSetup(
     // (/usr/share/nexus/flathub.flatpakrepo, fetched when the image is
     // built), so the key it is verified with came with the system
     // rather than from whatever answered on the network today.
-    for (const std::string& application : wantedFlatpaks) {
+    for (const auto& step : steps) {
+        if (step.kind != Kind::Flatpak) {
+            continue;
+        }
+        const std::string& application = step.names.front();
         std::cout << "\n=== " << application << " (Flatpak) ===\n";
 
         // Through `nexus app install` (0.1.98): it reads what the app

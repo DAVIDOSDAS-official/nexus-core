@@ -263,4 +263,25 @@ ApplyResult layerWithRpmOstree(const std::vector<std::string>& names) {
     return result;
 }
 
+std::vector<SetupStep> planSetupSteps(
+    const std::vector<std::string>& packages,
+    const std::vector<std::string>& flatpaks,
+    bool imageBased
+) {
+    std::vector<SetupStep> steps;
+    if (imageBased) {
+        if (!packages.empty()) {
+            steps.push_back({SetupStep::Kind::Layer, packages});
+        }
+    } else {
+        for (const auto& name : packages) {
+            steps.push_back({SetupStep::Kind::Package, {name}});
+        }
+    }
+    for (const auto& application : flatpaks) {
+        steps.push_back({SetupStep::Kind::Flatpak, {application}});
+    }
+    return steps;
+}
+
 }

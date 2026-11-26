@@ -268,6 +268,16 @@ int commandInstall(
     const std::string& profileDirectory,
     bool explain
 );
+// 0.2.16: setup's packages on the image, one rpm-ostree transaction.
+int commandInstallLayered(
+    const nexus::AliasTable& aliases,
+    const std::vector<Component>& universe,
+    const std::vector<Component>& installed,
+    const std::vector<std::string>& names,
+    const std::string& architecture,
+    bool assumeYes,
+    const std::string& invocation
+);
 int commandOptions(
     const nexus::AliasTable& aliases,
     const std::vector<Component>& universe,

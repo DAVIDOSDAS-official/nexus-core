@@ -390,11 +390,26 @@ PlanCheck checkPlanWithDnf(
     const std::string& requested,
     const std::set<std::string>& expected
 ) {
+    return checkPlanWithDnf(std::vector<std::string>{requested}, expected);
+}
+
+PlanCheck checkPlanWithDnf(
+    const std::vector<std::string>& requested,
+    const std::set<std::string>& expected
+) {
     PlanCheck check;
 
-    if (!commandExists("dnf")) {
+    if (!commandExists("dnf") || requested.empty()) {
         check.agreement = PlanAgreement::Unavailable;
         return check;
+    }
+    std::string names;
+    for (const auto& name : requested) {
+        if (!isPackageName(name)) {
+            check.agreement = PlanAgreement::Unavailable;
+            return check;
+        }
+        names += " " + shellQuote(name);
     }
 
     const ScratchDirectory scratch;   // not a guessable /tmp name (0.1.78)
@@ -403,8 +418,8 @@ PlanCheck checkPlanWithDnf(
     // --assumeno makes dnf resolve and print the transaction, then
     // decline it. Nothing is downloaded and nothing is changed.
     const std::string command =
-        "dnf install --assumeno --setopt=install_weak_deps=False " +
-        shellQuote(requested) + " 2>" + errors;
+        "dnf install --assumeno --setopt=install_weak_deps=False" +
+        names + " 2>" + errors;
 
     std::FILE* pipe = popen(inPlainLocale(command).c_str(), "r");
 
@@ -600,16 +615,26 @@ PlanCheck checkPlanWithRpmOstree(
     const std::string& requested,
     const std::set<std::string>& approvedKeys
 ) {
+    return checkPlanWithRpmOstree(std::vector<std::string>{requested}, approvedKeys);
+}
+
+PlanCheck checkPlanWithRpmOstree(
+    const std::vector<std::string>& requested,
+    const std::set<std::string>& approvedKeys
+) {
     PlanCheck check;
-    if (!commandExists("rpm-ostree") || !isPackageName(requested)) {
+    if (!commandExists("rpm-ostree") || requested.empty()) {
         return check;   // Unavailable
+    }
+    for (const auto& name : requested) {
+        if (!isPackageName(name)) return check;   // Unavailable
     }
 
     // The same options the real layering uses (layerWithRpmOstree), so
     // the dry run answers the question that will be asked.
     const DryRun run = dryRun(
-        "rpm-ostree install --dry-run --idempotent --allow-inactive " +
-        shellQuote(requested));
+        "rpm-ostree install --dry-run --idempotent --allow-inactive" +
+        quotedList(requested));
     if (!run.ran) return check;
 
     check.changes = parseRpmOstreeDryRun(run.output);
@@ -831,7 +856,22 @@ ApplyDecision decideInstall(
     const PlanCheck* layer,
     bool assumeYes
 ) {
+    return decideInstall(std::vector<std::string>{requested}, expected, manager, layer, assumeYes);
+}
+
+ApplyDecision decideInstall(
+    const std::vector<std::string>& requestedNames,
+    const std::set<std::string>& expected,
+    const PlanCheck& manager,
+    const PlanCheck* layer,
+    bool assumeYes
+) {
     ApplyDecision decision;
+
+    if (requestedNames.empty()) {
+        decision.reason = "nothing was asked for";
+        return decision;
+    }
 
     if (manager.agreement == PlanAgreement::Refused ||
         manager.agreement == PlanAgreement::Unavailable) {
@@ -840,10 +880,13 @@ ApplyDecision decideInstall(
     }
     // A list that leaves out what was asked for is the package manager
     // meaning something else by that name.
-    if (manager.agreement == PlanAgreement::Differs &&
-        manager.theirs.count(requested) == 0) {
-        decision.reason = "the package manager's plan does not contain " + requested;
-        return decision;
+    if (manager.agreement == PlanAgreement::Differs) {
+        for (const auto& requested : requestedNames) {
+            if (manager.theirs.count(requested) == 0) {
+                decision.reason = "the package manager's plan does not contain " + requested;
+                return decision;
+            }
+        }
     }
 
     decision.willChange =

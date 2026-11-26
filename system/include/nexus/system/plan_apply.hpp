@@ -88,6 +88,34 @@ ApplyResult removeWithDnf(
 
 bool haveRootPrivileges();
 
+// One install `nexus setup` carries out (0.2.16).
+struct SetupStep {
+    enum class Kind {
+        Layer,     // rpm-ostree, every package in `names`, one transaction
+        Package,   // dnf or apt, the one package in `names`
+        Flatpak    // the one app in `names`
+    };
+    Kind kind = Kind::Package;
+    std::vector<std::string> names;
+};
+
+// How setup installs what was chosen (0.2.16, the Acer, 26 Nov: on the
+// image every package was its own rpm-ostree transaction, and each one
+// recomputed and printed the whole layer -- 423 packages -- and asked
+// again: about 30 walls of text and 30 prompts, over an hour).
+//
+// On an image-based system every package goes into ONE Layer step:
+// rpm-ostree writes one deployment either way, so one transaction is
+// one plan to read and one question. Elsewhere each package is its own
+// step, so a failure leaves the ones before it installed. Flatpaks are
+// always one step each, last: each one's permissions need their own
+// yes.
+std::vector<SetupStep> planSetupSteps(
+    const std::vector<std::string>& packages,
+    const std::vector<std::string>& flatpaks,
+    bool imageBased
+);
+
 std::string toString(ApplyOutcome outcome);
 
 }

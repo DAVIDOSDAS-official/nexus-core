@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 25 November 2026. Paste this at the start of a new session; it is
+Updated 26 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.15** (patches 1–144). **856 automated tests**: 851 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.16** (patches 1–145). **859 automated tests**: 854 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1493,6 +1493,45 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
 - Not verified here: the real rpm-ostree, dnf, firewalld, podman,
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
+
+**Patch 145 (0.2.16): on the image, setup layers every package in one rpm-ostree transaction.** By Claude, 26 Nov.
+- Release blocker, from the Acer, 26 Nov: `sudo nexus setup <every
+  add-on> --apply` on the image ran a full install per item, each its
+  own rpm-ostree transaction. Every one recomputed and printed the
+  whole layer (423 packages) and asked again: about 30 identical walls
+  of text and 30 yes prompts, over an hour.
+- Now, on an image-based system, setup collects every package into ONE
+  transaction (`commandInstallLayered`, cli/src/install.cpp): Nexus's
+  plan for all of them together, one dnf dry run, one `rpm-ostree
+  install --dry-run` with every name, the same decideInstall rule
+  (now also for a list: the package manager's plan must contain every
+  name asked for), one list shown (rpm-ostree's additions beyond dnf's
+  plan marked `+` rather than listed twice), one question, one
+  `rpm-ostree install --idempotent --allow-inactive a b c ...`, one
+  line in `nexus history`. The up-front "Install N things?" question is
+  not asked on the image, so the packages are asked about once. All or
+  nothing: rpm-ostree writes one deployment either way.
+- Flatpaks stay one at a time through `nexus app install`, each with
+  its own permissions and its own yes. A machine that is not
+  image-based is unchanged: one package at a time, as before.
+- `--commands` on the image prints the one rpm-ostree line.
+- The decision of what runs as which transaction is `planSetupSteps`
+  (system/plan_apply), so it is tested on its own.
+- Tests (3 new): `SetupLayersEveryPackageInOneTransactionOnTheImage`
+  (30 packages and 2 Flatpaks: one Layer step with all 30, then the 2
+  Flatpaks; not image-based: 32 steps). **Checked that it fails on the
+  old behaviour:** with the planner made to do one step per package on
+  the image, it failed (32 steps, 0 rpm-ostree transactions); restored,
+  it passes. `TheCombinedLayerPlanAsksRpmOstreeOnceWithEveryName`
+  (stand-in rpm-ostree: called once with `install --dry-run
+  --idempotent --allow-inactive git make cmake libstdc++`; a hostile
+  name starts nothing). `ACombinedPlanMustContainEveryNameAskedFor`.
+  ctest 859: 854 passed, 5 skipped (need `rpm` or root), 0 failed
+  (ctest-0.2.16-20261126-151358.log).
+- **Test needed** on the Acer (needs rpm-ostree, cannot run here):
+  `sudo nexus setup <all add-ons> --apply` shows one plan and asks
+  once for the packages, then once per Flatpak; `rpm-ostree status`
+  shows one new deployment; `nexus history` one setup line.
 
 **Patch 144 (0.2.15): rsync, parted, KDE Partition Manager, Print Screen that just works, a readable prompt.** By Claude, 26 Nov.
 - Found on the Acer, 25 Nov, each a dead end: `rsync: command not
