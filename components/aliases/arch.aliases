@@ -123,6 +123,11 @@ Resolves-To: ark | file-roller | xarchiver
 Capability: system-settings
 Resolves-To: systemsettings | gnome-control-center
 
+# A graphical disk tool (0.2.15, the Acer): KDE's first, GNOME's
+# after it. Names checked in Fedora 44, Debian 13 and Arch, 26 Nov.
+Capability: disk-manager
+Resolves-To: partitionmanager | gnome-disk-utility
+
 Capability: screenshot-tool
 Resolves-To: spectacle | flameshot | grim
 

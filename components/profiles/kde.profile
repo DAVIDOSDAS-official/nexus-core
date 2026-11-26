@@ -18,7 +18,12 @@ Requires: desktop-session,
  audio-server,
  network-applet,
  volume-applet,
- desktop-portal
+ desktop-portal,
+ disk-manager
+# disk-manager (0.2.15, the Acer, 25 Nov 2026): wiping a USB stick that
+# had an ISO on it took five terminal commands (wipefs, sfdisk,
+# mkfs.ext4, chown); on Pop!_OS it is two clicks in Disks. KDE's own
+# tool is KDE Partition Manager.
 # Coherence is a preference, and it has to be stated.
 #
 # Resolving each requirement on its own picks the cheapest provider
@@ -42,4 +47,5 @@ Prefers: desktop-session=plasma-desktop,
  network-applet=plasma-nm,
  volume-applet=plasma-pa,
  desktop-portal=xdg-desktop-portal-kde,
- audio-server=pipewire
+ audio-server=pipewire,
+ disk-manager=kde-partitionmanager

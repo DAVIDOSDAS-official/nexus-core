@@ -3,7 +3,7 @@
 Updated 25 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.14** (patches 1–143). **853 automated tests**: 848 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.15** (patches 1–144). **856 automated tests**: 851 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (25 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1493,6 +1493,63 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
 - Not verified here: the real rpm-ostree, dnf, firewalld, podman,
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
+
+**Patch 144 (0.2.15): rsync, parted, KDE Partition Manager, Print Screen that just works, a readable prompt.** By Claude, 26 Nov.
+- Found on the Acer, 25 Nov, each a dead end: `rsync: command not
+  found` (a copy from the Acer to the Asus), `sudo: parted: command not
+  found`, five terminal commands to wipe a USB stick, Print Screen
+  asking for a region, an "accept" and "Save As" and copying nothing,
+  and Fedora's colourless `[user@host dir]$`.
+- rsync and parted: installed in the `os` stage (both editions) and
+  checked with `rpm -q`; 3.6 MB. Neither is in Fedora's bootc base or
+  in the 0.2.10 image (checked).
+- KDE Partition Manager: a `disk-manager` capability in kde.profile,
+  preferring kde-partitionmanager (Fedora's name; Debian and Arch:
+  partitionmanager, all checked 26 Nov; GNOME Disks after it), and
+  image/generated/kde.rpm.list regenerated (`PROFILES=kde
+  image/generate-lists.sh` on a fresh base build: 80,148 packages from 8
+  repositories, 26 in the list; the one change is
+  `kde-partitionmanager # disk-manager`, the other 25 as before).
+- Spectacle: /etc/xdg/spectaclerc with keys from Spectacle 6.8.3's own
+  spectacle.kcfg: launchAction=TakeFullscreenScreenshot,
+  autoSaveImage=true, clipboardGroup=PostScreenshotCopyImage,
+  imageSaveLocation ~/Pictures/Screenshots. Tried in a fedora:44
+  container under Xvfb as an ordinary user: plain `spectacle` (what
+  Print Screen runs) took the whole screen with nothing to answer,
+  saved to ~/Pictures/Screenshots and put the image on the clipboard;
+  a ~/.config/spectaclerc of the person's own wins key by key
+  (kreadconfig6). **Its window still opens**, showing the shot:
+  avoiding it means changing what Print Screen runs to background mode
+  (`spectacle -b`), which in the same test saved but did not copy.
+  David's choice (26 Nov): keep it so, the window opens.
+- Prompt: /etc/profile.d/nexus-prompt.sh, David's prompt byte for byte,
+  for interactive bash only and only while PS1 is still Fedora's or
+  bash's default. In a fedora:44 container with Fedora's /etc/bashrc
+  and a new user's ~/.bashrc: the terminal's non-login shell and a
+  login shell both get it; a PS1 in ~/.bashrc wins in both. The `❯`:
+  Fedora's default monospace (Noto Sans Mono) lacks it, Hack and
+  Adwaita Mono in the image have it, Konsole falls back to them.
+  **Readability, measured** against Konsole 26.08.3's own colour
+  schemes (contrast ratio, 3:1 is the usual floor for bold text):
+  Breeze, the default, 6.3 / 5.0 / 7.4 (cyan / blue / green); on
+  BlackOnWhite cyan 2.6 and green 2.8, their bright variants 1.2 and
+  1.3; SolarizedLight 2.9 / 3.4 / 3.0. Readable on the default dark
+  scheme, not on the light ones. David's choice (26 Nov): keep the
+  prompt as it is.
+- Tests: ctest `Prompt` (Fedora's and bash's default replaced, a
+  person's PS1 kept, scripts and sh left alone, ~/.bashrc wins;
+  planted breaks caught), `EverydayTools` and `EverydayToolsSelfTest`
+  (rsync and parted installed and checked, both files copied in, the
+  Spectacle keys, disk-manager required and resolved, Partition Manager
+  in the generated list; 7 planted removals caught). The image's `base`
+  stage was built here from this tree (log kept:
+  ~/Documents/nexus-test-logs/image-base-0.2.15-20261126-100906.log):
+  the firmware step installed and rpm -q'd all 15, rsync and parted
+  installed and checked. The desktop stages were not built here.
+  ctest 856 of 856 with no failure (ctest-0.2.15-20261126-102350.log).
+- **Needs real hardware:** on the Acer with Preview 4: Print Screen
+  (Wayland, with Klipper), the prompt in Konsole on light and dark
+  schemes, Partition Manager wiping a USB stick, `rsync` and `parted`.
 
 **Patch 143 (0.2.14): `nexus doctor` names a network card with no driver.** By Claude, 26 Nov.
 - The Acer's missing Wi-Fi took an hour to find (25 Nov). Now doctor

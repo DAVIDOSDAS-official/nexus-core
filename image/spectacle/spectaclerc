@@ -1,0 +1,18 @@
+# /etc/xdg/spectaclerc -- Nexus's defaults for Spectacle (0.2.15).
+#
+# The Acer, 25 Nov 2026: Print Screen asked for a region, then an
+# "accept", then "Save As", and nothing reached the clipboard. With
+# these, Print Screen takes the whole screen, saves it to
+# ~/Pictures/Screenshots and copies it, with nothing to answer.
+#
+# Keys from Spectacle 6.8.3's own spectacle.kcfg (Fedora 44). Defaults
+# only: anything set in Spectacle's settings goes to ~/.config/spectaclerc,
+# which wins key by key (checked with kreadconfig6, 26 Nov).
+
+[General]
+launchAction=TakeFullscreenScreenshot
+autoSaveImage=true
+clipboardGroup=PostScreenshotCopyImage
+
+[ImageSave]
+imageSaveLocation[$e]=file://$HOME/Pictures/Screenshots

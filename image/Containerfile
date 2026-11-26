@@ -333,6 +333,17 @@ RUN dnf install -y --setopt=install_weak_deps=False \
         cirrus-audio-firmware \
     && dnf clean all
 
+# Everyday tools that were missing (0.2.15). The Acer, 25 Nov 2026: a
+# copy to the Asus failed with `bash: line 1: rsync: command not found`
+# on the Nexus side, and `sudo parted` said "command not found". Both
+# in Fedora 44 (updates), neither in Fedora's bootc base; 3.6 MB
+# together. Before RPM Fusion: from Fedora only.
+RUN dnf install -y --setopt=install_weak_deps=False \
+        rsync \
+        parted \
+    && rpm -q rsync parted \
+    && dnf clean all
+
 # RPM Fusion, enabled on every image.
 #
 # Fedora ships only what it can legally and freely ship, so Steam, the
@@ -709,6 +720,12 @@ RUN chmod 0755 /usr/bin/nexus-timezone \
 COPY image/dnf-hint/nexus-dnf-hint.sh /etc/profile.d/nexus-dnf-hint.sh
 RUN chmod 0644 /etc/profile.d/nexus-dnf-hint.sh
 
+# A readable prompt (0.2.15, the Acer: Fedora's `[user@host dir]$` with
+# no colour and no gap). Only while PS1 is still a default; a person's
+# own PS1 wins. See the file.
+COPY image/prompt/nexus-prompt.sh /etc/profile.d/nexus-prompt.sh
+RUN chmod 0644 /etc/profile.d/nexus-prompt.sh
+
 # The clock: network time on and the hardware clock in universal time,
 # once per machine. The installer leaves network time off when it had
 # no network, and the Asus came out reading its hardware clock as local
@@ -885,6 +902,11 @@ COPY --from=artwork /installer/product.img /usr/share/nexus/installer/product.im
 COPY image/wallpaper/apply-wallpaper /usr/libexec/nexus/apply-wallpaper
 COPY image/wallpaper/nexus-wallpaper.desktop \
      /etc/xdg/autostart/nexus-wallpaper.desktop
+
+# Print Screen saves to ~/Pictures/Screenshots and copies, with nothing
+# to answer (0.2.15, the Acer). Spectacle's system defaults; a person's
+# own settings win. Harmless where Spectacle is not installed (minimal).
+COPY image/spectacle/spectaclerc /etc/xdg/spectaclerc
 
 RUN set -eu; \
     chmod 0755 /usr/libexec/nexus/apply-wallpaper; \

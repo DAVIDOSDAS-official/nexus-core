@@ -31,3 +31,4 @@ pipewire                        # audio-server
 plasma-nm                       # network-applet
 plasma-pa                       # volume-applet
 xdg-desktop-portal-kde          # desktop-portal
+kde-partitionmanager            # disk-manager

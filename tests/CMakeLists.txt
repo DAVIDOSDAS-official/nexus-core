@@ -85,6 +85,16 @@ target_link_libraries(parser_fuzz PRIVATE nexus_core nexus_system nexus_hardware
 add_test(NAME ParserFuzz COMMAND parser_fuzz)
 set_tests_properties(ParserFuzz PROPERTIES TIMEOUT 600)
 
+# rsync, parted, the readable prompt, Spectacle's defaults and KDE
+# Partition Manager stay in the image (0.2.15, the Acer).
+add_test(NAME EverydayTools
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh ${PROJECT_SOURCE_DIR})
+add_test(NAME EverydayToolsSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh --self-test ${PROJECT_SOURCE_DIR})
+# The prompt is set only for interactive bash with a default PS1.
+add_test(NAME Prompt
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/prompt-check.sh ${PROJECT_SOURCE_DIR}/image/prompt/nexus-prompt.sh)
+
 # nexus doctor names a network card with no driver and the firmware
 # file the kernel asked for (0.2.14, the Acer).
 add_test(NAME DoctorNetworkCard
