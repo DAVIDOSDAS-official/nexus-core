@@ -3,7 +3,7 @@
 Updated 26 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.16** (patches 1–145). **859 automated tests**: 854 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.17** (patches 1–146). **860 automated tests**: 855 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -1493,6 +1493,26 @@ files that run most as root.** 814 tests. By Fable; notes as for 129.
 - Not verified here: the real rpm-ostree, dnf, firewalld, podman,
   systemd, GRUB. On the Asus: read-only commands before and after the
   update should print the same; the list is in the notes.
+
+**Patch 146 (0.2.17): `-y` is the same as `--yes`.** By Claude, 26 Nov.
+- Only `--yes` was read. `-y`, which dnf and apt both take, fell through
+  as a plain word: `nexus setup gaming -y` said "Unknown profile: -y"
+  (checked on this machine before the change).
+- Now `-y` is read wherever `--yes` is (one place, cli/src/main.cpp,
+  for every command that takes it: install, remove, setup, update, app,
+  dualboot, language, container). No command passes its words on to
+  another program, so `-y` cannot mean something else anywhere
+  (checked).
+- `nexus --help`: `[--yes | -y]` on install, remove and setup, and an
+  Options line for `--yes, -y` saying what it answers and that an
+  install that would also remove, replace or downgrade is refused under
+  it.
+- Test (new ctest `YesShortFlag`, tests/yes-short-flag-check.sh): help
+  lists both; `nexus setup gaming -y` and `nexus install make -y` say
+  exactly what the `--yes` forms say. **Checked that it fails on the old
+  behaviour** (built from 0.2.16's main.cpp: 5 failures, setup exit 1
+  vs 0). ctest 860: 855 passed, 5 skipped, 0 failed
+  (ctest-0.2.17-20261126-152634.log).
 
 **Patch 145 (0.2.16): on the image, setup layers every package in one rpm-ostree transaction.** By Claude, 26 Nov.
 - Release blocker, from the Acer, 26 Nov: `sudo nexus setup <every

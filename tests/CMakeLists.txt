@@ -91,6 +91,11 @@ add_test(NAME EverydayTools
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh ${PROJECT_SOURCE_DIR})
 add_test(NAME EverydayToolsSelfTest
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh --self-test ${PROJECT_SOURCE_DIR})
+# -y is the same as --yes, and nexus --help names both (0.2.17).
+add_test(NAME YesShortFlag
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/yes-short-flag-check.sh $<TARGET_FILE:nexus>
+                 ${PROJECT_SOURCE_DIR}/components/profiles)
+set_tests_properties(YesShortFlag PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The prompt is set only for interactive bash with a default PS1.
 add_test(NAME Prompt
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/prompt-check.sh ${PROJECT_SOURCE_DIR}/image/prompt/nexus-prompt.sh)

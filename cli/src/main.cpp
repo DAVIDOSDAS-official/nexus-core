@@ -31,12 +31,12 @@ void printUsage() {
         << "    nexus gaps [kind]\n"
         << "    nexus conflicts\n"
         << "    nexus options <capability>\n"
-        << "    nexus install <capability> [--apply] [--yes]\n"
+        << "    nexus install <capability> [--apply] [--yes | -y]\n"
         << "    nexus source <package>       what building it would cost\n"
         << "    nexus container <package> [--from-distro d] [--apply]\n"
         << "    nexus image <profile>\n"
         << "    nexus plan <capability>\n"
-        << "    nexus remove <component> [--apply] [--yes]\n"
+        << "    nexus remove <component> [--apply] [--yes | -y]\n"
         << "    nexus doctor\n"
         << "    nexus history\n"
         << "    nexus largest [count] [--unused]\n"
@@ -53,7 +53,7 @@ void printUsage() {
         << "    nexus hardware\n"
         << "    nexus specs [--plain] [--json]\n"
         << "    nexus secureboot\n"
-        << "    nexus setup [<profile>[,<profile>...]] [--apply]\n"
+        << "    nexus setup [<profile>[,<profile>...]] [--apply] [--yes | -y]\n"
         << "    nexus profile list\n"
         << "    nexus profile show <name>\n"
         << "    nexus profile check <name>[,<name>...]\n"
@@ -75,6 +75,11 @@ void printUsage() {
         << "    --rpm-root <dir>  inspect an rpm root elsewhere\n"
         << "    --commands        print the commands instead of running them\n"
         << "    --explain         reason for every component, not just choices\n"
+        << "    --yes, -y         with --apply: answer yes to Nexus's question (install,\n"
+        << "                      remove, setup, update, app, dualboot, language,\n"
+        << "                      container). An install that would also remove,\n"
+        << "                      replace or downgrade is refused under --yes; run it\n"
+        << "                      without, and type yes.\n"
         << "    --lists <dir>     apt lists directory\n"
         << "    --sysfs <dir>     root for hardware detection\n"
         << "    --version, -V     print version and build commit\n"
@@ -271,7 +276,9 @@ int main(int argc, char** argv) {
             continue;
         }
 
-        if (arguments[index] == "--yes") {
+        // 0.2.17: -y is --yes, as in dnf and apt. It was read as a
+        // word, so `nexus setup gaming -y` said "Unknown profile: -y".
+        if (arguments[index] == "--yes" || arguments[index] == "-y") {
             assumeYes = true;
             continue;
         }
