@@ -379,3 +379,39 @@ TEST(CatalogueTest, FedoraScreenshotsAreAskedForOverHttps) {
     EXPECT_EQ(screenshotUrl("http://dl.fedoraproject.org.evil.example/a.png"), "");
     EXPECT_EQ(screenshotUrl("https://cdn.kde.org/screenshots/a.png"), "");
 }
+
+// 0.2.19: the Shop lists apps, and one font -- Noto Sans CJK, which the
+// KDE image leaves out. Every other font is still dropped.
+TEST(CatalogueTest, NotoCjkIsTheOneFontTheShopLists) {
+    const char* xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<components origin="fedora" version="0.8">
+<component type="font">
+<id>org.fedoraproject.google-noto-sans-cjk-fonts</id>
+<name>Noto Sans CJK</name>
+<summary>Chinese, Japanese and Korean text</summary>
+<pkgname>google-noto-sans-cjk-fonts</pkgname>
+</component>
+<component type="font">
+<id>org.fedoraproject.google-noto-serif-cjk-fonts</id>
+<name>Noto Serif CJK</name>
+<pkgname>google-noto-serif-cjk-fonts</pkgname>
+</component>
+<component type="font">
+<id>abattis-cantarell-fonts</id>
+<name>Cantarell</name>
+<pkgname>abattis-cantarell-fonts</pkgname>
+</component>
+<component type="desktop-application">
+<id>org.gnome.DejaDup</id>
+<name>Deja Dup Backups</name>
+<pkgname>deja-dup</pkgname>
+</component>
+</components>)";
+    std::string error;
+    const auto apps = parseCatalogue(xml, "fedora", error);
+    ASSERT_EQ(apps.size(), 2u);
+    EXPECT_EQ(apps[0].name, "Noto Sans CJK");
+    EXPECT_EQ(apps[0].package, "google-noto-sans-cjk-fonts");
+    EXPECT_EQ(apps[1].package, "deja-dup");
+    EXPECT_EQ(nexus::system::catalogueKey(apps[1].id), "org.gnome.dejadup");
+}

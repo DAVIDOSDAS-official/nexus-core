@@ -15,7 +15,13 @@
 #   - Spectacle's defaults: whole screen, saved, copied, to
 #     ~/Pictures/Screenshots;
 #   - the KDE edition asks for a disk manager, resolved on Fedora to
-#     KDE Partition Manager, and the generated KDE list has it.
+#     KDE Partition Manager, and the generated KDE list has it;
+#   - the KDE edition for beginners (0.2.19): LibreOffice, Haruna,
+#     Elisa, KCalc, printing, scanning, Kamoso, KDE Connect, Plasma
+#     System Monitor and the fonts, each required by kde.profile and in
+#     the generated list; the edition's list rpm -q'd once installed;
+#     KDE Connect's ports never opened, and the build refusing an image
+#     where they are.
 #
 # --self-test takes each of those out of a copy of the tree and
 # requires this check to notice.
@@ -60,6 +66,39 @@ check() {
     grep -qE '^kde-partitionmanager[[:space:]]+# disk-manager$' "${root}/image/generated/kde.rpm.list" ||
         { echo "MISSING: the generated KDE list has no kde-partitionmanager"; problems=$((problems + 1)); }
 
+    # 0.2.19: the KDE edition for beginners. Each package in the
+    # generated list under its capability, the capability required by
+    # kde.profile, and the edition's list checked with rpm -q after it
+    # is installed.
+    local pair capability package
+    for pair in word-processor=libreoffice-writer spreadsheet=libreoffice-calc \
+                presentation=libreoffice-impress video-player=haruna \
+                music-player=elisa-player calculator=kcalc print-system=cups \
+                printer-settings=plasma-print-manager driverless-printing=cups-filters \
+                printer-drivers=gutenprint-cups printer-drivers-hp=hplip \
+                scanner-app=skanlite scanner-drivers=sane-backends-drivers-scanners \
+                webcam-app=kamoso phone-link=kde-connect system-monitor=plasma-systemmonitor \
+                font-metric-sans=liberation-sans-fonts font-metric-serif=liberation-serif-fonts \
+                font-metric-mono=liberation-mono-fonts font-metric-calibri=google-carlito-fonts \
+                font-serif=google-noto-serif-fonts; do
+        capability="${pair%%=*}"; package="${pair#*=}"
+        sed -n '/^Requires:/,/^[A-Z#]/p' "${kde}" | grep -qE "(^|[ ,])${capability},?\$" ||
+            { echo "MISSING: the KDE profile does not require ${capability}"; problems=$((problems + 1)); }
+        grep -qE "^${package}[[:space:]]+# ${capability}\$" "${root}/image/generated/kde.rpm.list" ||
+            { echo "MISSING: the generated KDE list has no ${package} (${capability})"; problems=$((problems + 1)); }
+    done
+    printf '%s\n' "${text}" | grep -E '^RUN .*list="/usr/share/nexus/lists/\$\{NEXUS_PROFILE\}\.rpm\.list".*dnf install .*\$packages; .*rpm -q \$packages' > /dev/null ||
+        { echo "MISSING: the edition's list is not checked with rpm -q after it is installed"; problems=$((problems + 1)); }
+
+    # KDE Connect's ports stay closed (0.2.19, David): nothing in the
+    # Containerfile adds the kdeconnect service, and the build refuses
+    # an image where it is open.
+    if printf '%s\n' "${text}" | grep -q -- '--add-service=kdeconnect'; then
+        echo "OPENED: the Containerfile opens KDE Connect's ports"; problems=$((problems + 1))
+    fi
+    printf '%s\n' "${text}" | grep -E '^RUN .*--query-service=kdeconnect.*exit 1' > /dev/null ||
+        { echo "MISSING: the build does not refuse an image with KDE Connect's ports open"; problems=$((problems + 1)); }
+
     return "${problems}"
 }
 
@@ -89,17 +128,25 @@ parted not checked|image/Containerfile|s/rpm -q rsync parted/rpm -q rsync/|parte
 prompt not copied|image/Containerfile|/nexus-prompt.sh \/etc\/profile.d/d|prompt is not copied
 spectaclerc not copied|image/Containerfile|/spectaclerc \/etc\/xdg\/spectaclerc/d|Spectacle's defaults are not copied
 no clipboard copy|image/spectacle/spectaclerc|s/PostScreenshotCopyImage/PostScreenshotDoNothing/|clipboardGroup
-no disk manager|components/profiles/kde.profile|s/^ disk-manager$//|does not require disk-manager
+no disk manager|components/profiles/kde.profile|s/^ disk-manager,$//|does not require disk-manager
 not in the list|image/generated/kde.rpm.list|/kde-partitionmanager/d|generated KDE list
+no LibreOffice Writer|image/generated/kde.rpm.list|/^libreoffice-writer /d|no libreoffice-writer
+no Haruna|image/generated/kde.rpm.list|/^haruna /d|no haruna
+no printing|components/profiles/kde.profile|s/^ print-system,$//|does not require print-system
+no Liberation Sans|image/generated/kde.rpm.list|/^liberation-sans-fonts /d|no liberation-sans-fonts
+no Noto Serif|image/generated/kde.rpm.list|/^google-noto-serif-fonts /d|no google-noto-serif-fonts
+list not checked|image/Containerfile|s/rpm -q \$packages$/true/|not checked with rpm -q
+KDE Connect opened|image/Containerfile|s/echo "Firewall: KDE Connect installed, its ports closed"/firewall-offline-cmd --zone=public --add-service=kdeconnect/|opens KDE Connect
+no refusal|image/Containerfile|s/--query-service=kdeconnect > \/dev\/null 2>\&1; then/--query-service=other > \/dev\/null 2>\&1; then/|does not refuse
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 7 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 15 planted removals were caught."
     exit "${failures}"
 fi
 
 ROOT="${1:-}"
 [ -d "${ROOT}" ] || { echo "Use: $0 <source tree>" >&2; exit 2; }
 if check "${ROOT}"; then
-    echo "rsync, parted, the prompt, Spectacle's defaults and the disk manager are in."
+    echo "rsync, parted, the prompt, Spectacle's defaults and the disk manager are in; the KDE edition's beginner set too, KDE Connect closed."
     exit 0
 fi
 exit 1

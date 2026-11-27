@@ -461,7 +461,8 @@ RUN set -eu; \
         --disablerepo='rpmfusion-*' \
         --disablerepo=fedora-cisco-openh264 \
         $packages; \
-    dnf clean all
+    dnf clean all; \
+    rpm -q $packages
 
 # Whether this machine boots to a desktop depends on whether the
 # profile asked for one.
@@ -994,16 +995,24 @@ FROM desktop-packages AS desktop
 ARG NEXUS_VERSION
 ARG NEXUS_PROFILE
 
-# KDE Connect's ports only where KDE Connect is (0.1.82, outside review:
-# they were opened on every machine, installed or not). Machines whose
-# zone file was changed locally keep what they have; `nexus security`
-# names the leftover.
-RUN if rpm -q kdeconnectd > /dev/null 2>&1; then \
-        firewall-offline-cmd --zone=public --query-service=kdeconnect > /dev/null || \
-            firewall-offline-cmd --zone=public --add-service=kdeconnect; \
-        echo "Firewall: kdeconnect (KDE Connect is installed)"; \
+# KDE Connect's ports stay closed (0.2.19, David, 26 Nov). KDE Connect
+# is in the KDE image now, and from 0.1.82 this step opened its ports
+# (1714-1764, TCP and UDP) wherever it was installed: every KDE machine
+# would have listened on 102 ports on any Wi-Fi it joined, phone or no
+# phone. Nothing is opened here, and the build fails if something
+# else opened them. Opening them is a person's choice:
+#     sudo firewall-cmd --permanent --zone=public --add-service=kdeconnect
+#     sudo firewall-cmd --reload
+# `nexus security` still names the ports when KDE Connect is gone.
+RUN set -eu; \
+    if firewall-offline-cmd --zone=public --query-service=kdeconnect > /dev/null 2>&1; then \
+        echo "Firewall: kdeconnect is open in the image; it must not be." >&2; \
+        exit 1; \
+    fi; \
+    if rpm -q kdeconnectd > /dev/null 2>&1; then \
+        echo "Firewall: KDE Connect installed, its ports closed"; \
     else \
-        echo "Firewall: no kdeconnect (KDE Connect is not installed)"; \
+        echo "Firewall: KDE Connect not installed, its ports closed"; \
     fi
 
 # What `nexus update` shows as the new version comes from the

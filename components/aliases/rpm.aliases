@@ -281,3 +281,60 @@ Resolves-To: nm-connection-editor
 
 Capability: login-themes
 Resolves-To: sddm-themes
+
+# The KDE edition, for beginners (0.2.19, David, 26 Nov): what a person
+# coming from Windows or Pop!_OS expects to find already there. One
+# package each; checked against Fedora 44's and Ubuntu 26.04's lists.
+# The font-metric-* fonts have the measurements of Arial, Times New
+# Roman, Courier New and Calibri, so a .docx keeps its layout.
+
+Capability: video-player
+Resolves-To: haruna
+
+Capability: calculator
+Resolves-To: kcalc
+
+Capability: print-system
+Resolves-To: cups
+
+Capability: printer-settings
+Resolves-To: plasma-print-manager
+
+Capability: driverless-printing
+Resolves-To: cups-filters
+
+Capability: printer-drivers
+Resolves-To: gutenprint-cups
+
+Capability: printer-drivers-hp
+Resolves-To: hplip
+
+Capability: scanner-app
+Resolves-To: skanlite
+
+Capability: scanner-drivers
+Resolves-To: sane-backends-drivers-scanners
+
+Capability: webcam-app
+Resolves-To: kamoso
+
+Capability: phone-link
+Resolves-To: kde-connect
+
+Capability: system-monitor
+Resolves-To: plasma-systemmonitor
+
+Capability: font-metric-sans
+Resolves-To: liberation-sans-fonts
+
+Capability: font-metric-serif
+Resolves-To: liberation-serif-fonts
+
+Capability: font-metric-mono
+Resolves-To: liberation-mono-fonts
+
+Capability: font-metric-calibri
+Resolves-To: google-carlito-fonts
+
+Capability: font-serif
+Resolves-To: google-noto-serif-fonts

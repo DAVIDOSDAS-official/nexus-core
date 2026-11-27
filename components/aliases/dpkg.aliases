@@ -275,3 +275,60 @@ Resolves-To: sddm-theme-maui
 # Debian's git is git itself (0.2.18; Fedora's is git-core).
 Capability: version-control
 Resolves-To: git
+
+# The KDE edition, for beginners (0.2.19, David, 26 Nov): what a person
+# coming from Windows or Pop!_OS expects to find already there. One
+# package each; checked against Fedora 44's and Ubuntu 26.04's lists.
+# The font-metric-* fonts have the measurements of Arial, Times New
+# Roman, Courier New and Calibri, so a .docx keeps its layout.
+
+Capability: video-player
+Resolves-To: haruna
+
+Capability: calculator
+Resolves-To: kcalc
+
+Capability: print-system
+Resolves-To: cups
+
+Capability: printer-settings
+Resolves-To: print-manager
+
+Capability: driverless-printing
+Resolves-To: cups-filters
+
+Capability: printer-drivers
+Resolves-To: printer-driver-gutenprint
+
+Capability: printer-drivers-hp
+Resolves-To: hplip
+
+Capability: scanner-app
+Resolves-To: skanlite
+
+Capability: scanner-drivers
+Resolves-To: libsane1
+
+Capability: webcam-app
+Resolves-To: kamoso
+
+Capability: phone-link
+Resolves-To: kdeconnect
+
+Capability: system-monitor
+Resolves-To: plasma-systemmonitor
+
+Capability: font-metric-sans
+Resolves-To: fonts-liberation
+
+Capability: font-metric-serif
+Resolves-To: fonts-liberation
+
+Capability: font-metric-mono
+Resolves-To: fonts-liberation
+
+Capability: font-metric-calibri
+Resolves-To: fonts-crosextra-carlito
+
+Capability: font-serif
+Resolves-To: fonts-noto-core

@@ -93,6 +93,9 @@ const std::vector<std::string>& pickKeys() {
         "org.libreoffice.libreoffice", "org.geogebra.geogebra",
         "org.gimp.gimp", "org.kde.krita",
         "org.inkscape.inkscape", "org.kde.kdenlive",
+        // 0.2.19 (David, 26 Nov): left out of the KDE image, offered
+        // here -- backups, and Chinese, Japanese and Korean text.
+        "org.gnome.dejadup", "org.fedoraproject.google-noto-sans-cjk-fonts",
     };
     return keys;
 }

@@ -19,7 +19,34 @@ Requires: desktop-session,
  network-applet,
  volume-applet,
  desktop-portal,
- disk-manager
+ disk-manager,
+ word-processor,
+ spreadsheet,
+ presentation,
+ video-player,
+ music-player,
+ calculator,
+ print-system,
+ printer-settings,
+ driverless-printing,
+ printer-drivers,
+ printer-drivers-hp,
+ scanner-app,
+ scanner-drivers,
+ webcam-app,
+ phone-link,
+ system-monitor,
+ font-metric-sans,
+ font-metric-serif,
+ font-metric-mono,
+ font-metric-calibri,
+ font-serif
+# From word-processor on (0.2.19, David, 26 Nov): beginner-friendly like
+# Pop!_OS or Linux Mint -- office, video and music, a calculator,
+# printing and scanning, the webcam, the phone, a system monitor, and
+# fonts that keep Office documents' layout. One tool per job. KDE
+# Connect is installed with its firewall ports closed (see the
+# Containerfile); Deja Dup and Noto CJK are in the Shop, not the image.
 # disk-manager (0.2.15, the Acer, 25 Nov 2026): wiping a USB stick that
 # had an ISO on it took five terminal commands (wipefs, sfdisk,
 # mkfs.ext4, chown); on Pop!_OS it is two clicks in Disks. KDE's own
@@ -48,4 +75,7 @@ Prefers: desktop-session=plasma-desktop,
  volume-applet=plasma-pa,
  desktop-portal=xdg-desktop-portal-kde,
  audio-server=pipewire,
- disk-manager=kde-partitionmanager
+ disk-manager=kde-partitionmanager,
+ word-processor=libreoffice-writer,
+ spreadsheet=libreoffice-calc,
+ music-player=elisa-player

@@ -3,7 +3,7 @@
 Updated 26 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.18** (patches 1–147). **862 automated tests**: 857 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.19** (patches 1–148). **863 automated tests**: 858 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,50 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 148 (0.2.19): the KDE edition for beginners.** By Claude, 27 Nov.
+- David's decision on the step-5 report: KDE beginner-friendly like
+  Pop!_OS or Linux Mint; the minimal edition stays minimal.
+- kde.profile requires 21 more capabilities, each one package, in
+  rpm.aliases (Fedora) and dpkg.aliases (Ubuntu 26.04 names, checked
+  with apt-cache): LibreOffice Writer, Calc, Impress; Haruna; Elisa;
+  KCalc; cups, plasma-print-manager, cups-filters, gutenprint-cups,
+  hplip; Skanlite with sane-backends-drivers-scanners; Kamoso;
+  KDE Connect; Plasma System Monitor; Liberation Sans/Serif/Mono,
+  Carlito, Noto Serif. image/generated/kde.rpm.list regenerated
+  (`PROFILES=kde image/generate-lists.sh`): exactly those 21 added, the
+  25 before unchanged. Installed like the rest of the list
+  (--setopt=install_weak_deps=False), and the list is now `rpm -q`'d
+  after the install.
+- **KDE Connect's ports: closed.** From 0.1.82 the desktop stage
+  opened them (`--add-service=kdeconnect`, 1714-1764 TCP and UDP)
+  wherever kdeconnectd was installed, so adding KDE Connect would have
+  opened 102 ports on every KDE machine. That step now opens nothing
+  and fails the build if kdeconnect is open. Checked in the built
+  image: kdeconnectd installed; firewalld carries the kdeconnect
+  service definition (its own file); public zone (the default) has
+  dhcpv6-client mdns samba-client only. To use KDE Connect a person
+  runs `sudo firewall-cmd --permanent --zone=public
+  --add-service=kdeconnect && sudo firewall-cmd --reload`.
+- Shop: Deja Dup (org.gnome.DejaDup) and Noto Sans CJK added to Home's
+  picks, not to the image. The catalogue reader skipped every font
+  ("the Shop lists apps"); it now lets that one font through by name.
+- Java: LibreOffice requires java-25-openjdk-headless (237 MB; hard
+  dependency of libreoffice-ure), now in the KDE image.
+- **Built here** (desktop stage, NEXUS_PROFILE=kde, under
+  systemd-inhibit; log image-kde-0.2.19-20261127-133542.log): exit 0;
+  "Redistribution: Fedora packages only"; all 21 rpm -q'd. **Size:**
+  1,321 packages, 4.94 GB installed (published 0.2.14: 1,148, 4.00
+  GB); local image 6.58 GB (published 5.52 GB). A first attempt hung
+  for hours on one Fedora mirror download while the laptop slept.
+- Tests: `EverydayTools` extended (the 21 required and in the
+  generated list, the list rpm -q'd, kdeconnect never added, the build
+  refusing it open); self-test 15 planted breaks, all caught.
+  `CatalogueTest.NotoCjkIsTheOneFontTheShopLists`. ctest 863: 858
+  passed, 5 skipped, 0 failed (ctest-0.2.19-20261127-085727.log).
+- **Needs real hardware:** printing to a real printer, scanning, the
+  webcam in Kamoso, KDE Connect pairing after opening the ports, the
+  Shop installing Noto CJK and Deja Dup.
 
 **Patch 147 (0.2.18): Xournal++ from Flathub, git-core for git.** By Claude, 26 Nov.
 - David's decision on the step-4 report: the all-add-ons plan layered

@@ -86,6 +86,14 @@ bool listedApp(const std::string& type) {
     return type == "desktop" || type == "desktop-application";
 }
 
+// Fonts the Shop lists although it lists apps (0.2.19, David, 26 Nov):
+// Chinese, Japanese and Korean text, which the KDE image leaves out
+// (125 MB) and somebody who needs it should find without a terminal.
+// By catalogue key; every other font stays out.
+bool shownFont(const std::string& key) {
+    return key == "org.fedoraproject.google-noto-sans-cjk-fonts";
+}
+
 }
 
 std::string catalogueKey(const std::string& id) {
@@ -116,6 +124,7 @@ std::vector<CatalogueApp> parseCatalogue(
 
     bool inApp = false;
     bool keep = false;
+    bool font = false;
     CatalogueApp app;
     std::string text;
     std::string description;
@@ -171,7 +180,8 @@ std::vector<CatalogueApp> parseCatalogue(
 
             if (name == "component" && path.size() == 2) {
                 inApp = true;
-                keep = listedApp(reader.attribute("type"));
+                font = reader.attribute("type") == "font";
+                keep = listedApp(reader.attribute("type")) || font;
                 app = CatalogueApp{};
                 app.source = source;
                 description.clear();
@@ -234,7 +244,8 @@ std::vector<CatalogueApp> parseCatalogue(
 
         if (name == "component" && depth == 2) {
             inApp = false;
-            if (keep && !app.id.empty() && !app.name.empty()) {
+            if (keep && !app.id.empty() && !app.name.empty() &&
+                (!font || shownFont(catalogueKey(app.id)))) {
                 // Paragraph and list-item ends are '\n' in
                 // description; each line is squeezed on its own.
                 std::string line;
