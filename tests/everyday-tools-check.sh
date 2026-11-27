@@ -21,7 +21,9 @@
 #     System Monitor and the fonts, each required by kde.profile and in
 #     the generated list; the edition's list rpm -q'd once installed;
 #     KDE Connect's ports never opened, and the build refusing an image
-#     where they are.
+#     where they are;
+#   - Amazon's cloud SDK and qemu-user-static removed and checked gone
+#     (0.2.21), and refused if they come back.
 #
 # --self-test takes each of those out of a copy of the tree and
 # requires this check to notice.
@@ -90,6 +92,13 @@ check() {
     printf '%s\n' "${text}" | grep -E '^RUN .*list="/usr/share/nexus/lists/\$\{NEXUS_PROFILE\}\.rpm\.list".*dnf install .*\$packages; .*rpm -q \$packages' > /dev/null ||
         { echo "MISSING: the edition's list is not checked with rpm -q after it is installed"; problems=$((problems + 1)); }
 
+    # 0.2.21 (David): Amazon's cloud SDK and qemu-user-static removed
+    # from both editions, checked gone, and refused if they come back.
+    printf '%s\n' "${text}" | grep -E '^RUN .*dnf remove -y python3-botocore python3-boto3 python3-s3transfer \$\{qemu\}.*Still installed after removal' > /dev/null ||
+        { echo "MISSING: python3-botocore, boto3, s3transfer and qemu-user-static are not removed and checked"; problems=$((problems + 1)); }
+    printf '%s\n' "${text}" | grep -E "^RUN .*qemu-user-static\)'; then .*Came back after the os stage removed them" > /dev/null ||
+        { echo "MISSING: the desktop stage does not refuse botocore or qemu-user-static coming back"; problems=$((problems + 1)); }
+
     # KDE Connect's ports stay closed (0.2.19, David): nothing in the
     # Containerfile adds the kdeconnect service, and the build refuses
     # an image where it is open.
@@ -138,8 +147,10 @@ no Noto Serif|image/generated/kde.rpm.list|/^google-noto-serif-fonts /d|no googl
 list not checked|image/Containerfile|s/rpm -q \$packages$/true/|not checked with rpm -q
 KDE Connect opened|image/Containerfile|s/echo "Firewall: KDE Connect installed, its ports closed"/firewall-offline-cmd --zone=public --add-service=kdeconnect/|opens KDE Connect
 no refusal|image/Containerfile|s/--query-service=kdeconnect > \/dev\/null 2>\&1; then/--query-service=other > \/dev\/null 2>\&1; then/|does not refuse
+botocore kept|image/Containerfile|s/dnf remove -y python3-botocore python3-boto3 python3-s3transfer \${qemu};/true;/|are not removed and checked
+comeback unguarded|image/Containerfile|s/Came back after the os stage removed them/Came back/|does not refuse botocore
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 15 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 17 planted removals were caught."
     exit "${failures}"
 fi
 

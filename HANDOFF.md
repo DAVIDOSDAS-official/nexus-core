@@ -3,7 +3,7 @@
 Updated 26 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.20** (patches 1–149). **865 automated tests**: 860 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.21** (patches 1–150). **865 automated tests**: 860 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,29 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 150 (0.2.21): Amazon's cloud SDK and qemu-user-static out of both editions.** By Claude, 27 Nov.
+- David's decision on the step-5 report; glibc-all-langpacks kept.
+- **What requires them**, read on the published 0.2.14 images (KDE and
+  minimal, the same in both) before changing anything:
+  python3-botocore is required by python3-boto3 and python3-s3transfer,
+  and nothing requires those two -- so "nothing requires botocore" was
+  not true, and the three go together (David agreed, 27 Nov).
+  qemu-user-static: containers-common-extra (podman's) requires
+  qemu-user-static-aarch64, -arm and -x86 only "if
+  fedora-release-identity-server" (Fedora Server), otherwise only
+  recommends qemu-user-static; `rpm -e --test` names no broken
+  dependency. `dnf remove --assumeno` of all of them removes exactly 21
+  packages (botocore, boto3, s3transfer, 18 qemu-user-static-*), 295
+  MiB, nothing else; podman stays. All 21 come from Fedora's bootc base.
+- os stage (both editions): removed, then checked gone, with podman and
+  containers-common-extra rpm -q'd. The desktop stage refuses an image
+  where any came back.
+- Tests: `EverydayTools` checks the removal and the guard; self-test
+  17 planted breaks, all caught. ctest 865: 860 passed, 5 skipped, 0
+  failed (ctest-0.2.21-20261127-185259.log).
+- Before/after sizes: from the builds of both editions after 0.2.22
+  (below).
 
 **Patch 149 (0.2.20): the codecs add-on, downloaded by the machine; a preference by name now reaches a package built for two architectures.** By Claude, 27 Nov.
 - David's decision (27 Nov): codecs are downloaded on the machine, not
