@@ -3,7 +3,7 @@
 Updated 26 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.19** (patches 1–148). **863 automated tests**: 858 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.20** (patches 1–149). **865 automated tests**: 860 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,59 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 149 (0.2.20): the codecs add-on, downloaded by the machine; a preference by name now reaches a package built for two architectures.** By Claude, 27 Nov.
+- David's decision (27 Nov): codecs are downloaded on the machine, not
+  put in the image. The image stays Fedora-only: its redistribution
+  guard (RPM Fusion's and Cisco's packages must not ship inside an
+  image) is unchanged.
+- New add-on `codecs` (components/profiles/codecs.profile): video-codecs
+  = libavcodec-freeworld, gstreamer1-plugins-bad-freeworld, -ugly,
+  gstreamer1-plugin-libav, and a hardware video decoder chosen by
+  graphics card (Intel: intel-media-driver; AMD, NVIDIA:
+  mesa-va-drivers-freeworld). Debian names in dpkg.aliases (checked
+  with apt-cache). Listed by `nexus setup` and at first boot (which list
+  every profile); the setup reminder names it. On the image it is
+  layered like any setup item: one transaction, shown and asked
+  (0.2.16).
+- **The conflict, reproduced** in throwaway container builds of the KDE
+  image (0.2.14, 27 Nov):
+  `rpm-ostree install mozilla-openh264 gstreamer1-plugin-openh264` ->
+  "package noopenh264-2.6.0-4.fc44.x86_64 from @System conflicts with
+  openh264(x86-64) provided by openh264-2.6.0-3.fc44.x86_64 from
+  fedora-cisco-openh264"; `rpm-ostree install ffmpeg` -> "conflicting
+  requests" (ffmpeg replaces the image's six libav*-free libraries).
+  **Resolved by leaving both out:** the add-only set layered cleanly in
+  the same kind of build, and libavcodec-freeworld adds H.264/H.265
+  beside the -free libraries instead of replacing them. What is lost:
+  openh264's H.264 for video calls in Firefox. The replace path
+  (`rpm-ostree override remove ... --install ...`) worked in a
+  container build for both; it is under Next, for after Preview 4.
+- **Two wrong picks found before shipping**, in a container of the KDE
+  image: (1) video-codecs resolved to ffmpeg-libs -- RPM Fusion's
+  ffmpeg-libs also provides "libavcodec-freeworld" (dnf repoquery), and
+  it is the one that conflicts. `Prefers: video-codecs=libavcodec-
+  freeworld` fixes it. (2) On this Intel machine the Mesa decoder was
+  chosen although `nexus profile check codecs` listed "gpu-vendor-intel
+  -> prefer intel-media-driver" under "Applied for this machine". Cause:
+  the resolver compared a preference with component ids only, and a
+  package built for two architectures (intel-media-driver: x86_64 and
+  i686) has the id "name:arch". A preference now matches by id or name
+  (core/src/solver.cpp). Checked that it changes neither generated list:
+  `nexus image base,kde` and `base,minimal` with the new binary give
+  the same packages as committed.
+- Checked in a container of the KDE image with the new binary: setup
+  plans libavcodec-freeworld, the three gstreamer sets and
+  intel-media-driver; dnf's dry run installs 15 packages, 82 MiB,
+  removes and replaces nothing.
+- Tests (new): `AddOnChoicesTest.CodecsAddOnlyWhatLayeringCanAdd` (the
+  add-only set; never ffmpeg, openh264, mozilla-openh264),
+  `ArchitectureSolverTest.APreferenceByNameReachesAPackageBuiltForTwo
+  Architectures` -- **fails on the old resolver** (checked: it picked
+  mesa-va-drivers-freeworld). ctest 865: 860 passed, 5 skipped, 0
+  failed (ctest-0.2.20-20261127-184530.log).
+- **Needs real hardware:** `sudo nexus setup codecs --apply` on the
+  Acer, then an H.264 and an H.265 video in Haruna and in Firefox.
 
 **Patch 148 (0.2.19): the KDE edition for beginners.** By Claude, 27 Nov.
 - David's decision on the step-5 report: KDE beginner-friendly like
@@ -2212,6 +2265,25 @@ boot menu, gamecheck (Elden Ring, CS2, Fortnite).
 disk-password keymap fix (0.1.34 ISO, 5 Oct).
 
 ## Next
+
+**After Preview 4 (David, 27 Nov): rpm-ostree overrides for the full
+codecs.** The codecs add-on (0.2.20) adds only what layering can add.
+Two replacements work, tested in a throwaway container build of the
+KDE image (0.2.14) on 27 Nov -- **not yet on a running machine**, where
+rpm-ostree stages them as a new deployment through its daemon:
+
+    rpm-ostree override remove noopenh264 --install openh264 --install mozilla-openh264
+    rpm-ostree override remove libavcodec-free libavfilter-free libavformat-free \
+        libavutil-free libswresample-free libswscale-free --install ffmpeg
+
+The first replaced Fedora's noopenh264 stub with Cisco's openh264 (H.264
+for Firefox's video calls); the second replaced the six libav*-free
+libraries with RPM Fusion's full ffmpeg. Plain `rpm-ostree install` of
+either fails ("noopenh264 from @System conflicts with openh264";
+"conflicting requests"). To build as its own item: apply (shown and
+asked like any setup item, --apply), show active overrides in `nexus`
+(status/doctor), and reset them (`rpm-ostree override reset <name>
+...`).
 
 **Later (David, 25 Nov): make `NoApplyChangesNothing` check only what
 Nexus could have changed.** It watches all of /etc, so anything else

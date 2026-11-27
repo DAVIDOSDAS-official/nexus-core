@@ -467,3 +467,43 @@ TEST(ArchitectureTest, LockstepOnlyAppliesToMultiArchSame) {
 
     EXPECT_EQ(solver.solve(request).status, SolverStatus::Success);
 }
+
+// 0.2.20: a preference names a package; a package built for two
+// architectures has the id "name:arch". The codecs add-on's
+// "gpu-vendor-intel -> prefer intel-media-driver" was reported as
+// applied, and the Mesa driver was chosen anyway, because the
+// preference was compared with ids only.
+TEST(ArchitectureSolverTest, APreferenceByNameReachesAPackageBuiltForTwoArchitectures) {
+    Component mesa("mesa-va-drivers-freeworld", "mesa-va-drivers-freeworld", "1.0",
+                   ComponentType::Library);
+    mesa.setArchitecture("amd64");
+    mesa.addProvidedCapability(nexus::Capability("hardware-video-decode"));
+
+    Component intel64("intel-media-driver:amd64", "intel-media-driver", "1.0",
+                      ComponentType::Library);
+    intel64.setArchitecture("amd64");
+    intel64.addProvidedCapability(nexus::Capability("hardware-video-decode"));
+
+    Component intel32("intel-media-driver:i386", "intel-media-driver", "1.0",
+                      ComponentType::Library);
+    intel32.setArchitecture("i386");
+    intel32.addProvidedCapability(nexus::Capability("hardware-video-decode"));
+
+    Solver solver({mesa, intel32, intel64}, debianDetector());
+
+    for (int byCapability = 0; byCapability < 2; ++byCapability) {
+        SolverRequest request;
+        request.architecture = "amd64";
+        request.requirements.push_back(Requirement(Constraint("hardware-video-decode")));
+        if (byCapability) {
+            request.preferred["hardware-video-decode"] = "intel-media-driver";
+        } else {
+            request.preferredComponents.insert("intel-media-driver");
+        }
+
+        const auto result = solver.solve(request);
+        ASSERT_EQ(result.status, SolverStatus::Success);
+        EXPECT_EQ(result.selected, std::vector<std::string>{"intel-media-driver:amd64"})
+            << (byCapability ? "Prefers:" : "Prefers-When:");
+    }
+}

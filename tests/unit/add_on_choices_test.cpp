@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <set>
 #include <string>
 
 #include <nexus/system/alias_file.hpp>
@@ -68,4 +69,34 @@ TEST(AddOnChoicesTest, GitOnFedoraIsGitCoreWithoutPerl) {
     EXPECT_TRUE(dpkg.problems.empty());
     EXPECT_EQ(names(dpkg.table.expand(nexus::Requirement(nexus::Constraint("version-control")))),
               (std::vector<std::string>{"version-control", "git"}));
+}
+
+// 0.2.20 (David, 27 Nov): codecs are downloaded by the machine from RPM
+// Fusion, never put in the image, and only packages that ADD to it.
+// `rpm-ostree install ffmpeg` ("conflicting requests": it replaces the
+// image's six libav*-free libraries) and `rpm-ostree install
+// mozilla-openh264` ("noopenh264 from @System conflicts with
+// openh264") both failed in a container build of the KDE image.
+TEST(AddOnChoicesTest, CodecsAddOnlyWhatLayeringCanAdd) {
+    const auto loaded = nexus::system::parseProfileDirectory(kComponents + "/profiles");
+    const auto codecs = std::find_if(loaded.profiles.begin(), loaded.profiles.end(),
+                                     [](const auto& p) { return p.name == "codecs"; });
+    ASSERT_NE(codecs, loaded.profiles.end());
+    EXPECT_TRUE(codecs->flatpak.empty());
+
+    const auto rpm = nexus::system::parseAliasFile(kComponents + "/aliases/rpm.aliases");
+    EXPECT_TRUE(rpm.problems.empty());
+    std::set<std::string> packages;
+    for (const auto& requirement : codecs->requirements) {
+        for (const auto& name : names(rpm.table.expand(requirement))) packages.insert(name);
+    }
+    for (const char* wanted : {"libavcodec-freeworld", "gstreamer1-plugins-bad-freeworld",
+                               "gstreamer1-plugins-ugly", "gstreamer1-plugin-libav",
+                               "mesa-va-drivers-freeworld", "intel-media-driver"}) {
+        EXPECT_EQ(packages.count(wanted), 1u) << wanted;
+    }
+    for (const char* conflicting : {"ffmpeg", "openh264", "mozilla-openh264",
+                                    "gstreamer1-plugin-openh264"}) {
+        EXPECT_EQ(packages.count(conflicting), 0u) << conflicting;
+    }
 }

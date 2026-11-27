@@ -332,3 +332,21 @@ Resolves-To: fonts-crosextra-carlito
 
 Capability: font-serif
 Resolves-To: fonts-noto-core
+
+# The codecs add-on (0.2.20): formats Fedora and Debian leave out by
+# default, downloaded by the machine itself.
+
+Capability: video-codecs
+Resolves-To: libavcodec-extra
+
+Capability: gstreamer-codecs-bad
+Resolves-To: gstreamer1.0-plugins-bad
+
+Capability: gstreamer-codecs-ugly
+Resolves-To: gstreamer1.0-plugins-ugly
+
+Capability: gstreamer-codecs-libav
+Resolves-To: gstreamer1.0-libav
+
+Capability: hardware-video-decode
+Resolves-To: mesa-va-drivers | intel-media-va-driver

@@ -434,19 +434,30 @@ SolverResult Solver::solve(const SolverRequest& request) const {
                     const auto rightPreferred =
                         request.preferred.find(right.option->capability);
 
+                    // By id or by name (0.2.20): a package built for
+                    // two architectures has the id "name:arch", and a
+                    // profile names the package. intel-media-driver
+                    // (x86_64 and i686 in RPM Fusion) was "applied for
+                    // this machine" and never chosen.
+                    const auto names = [](const Component& component,
+                                          const std::string& wanted) {
+                        return component.id() == wanted ||
+                               component.name() == wanted;
+                    };
+                    const auto liked = [&](const Component& component) {
+                        return request.preferredComponents.count(component.id()) > 0 ||
+                               request.preferredComponents.count(component.name()) > 0;
+                    };
+
                     const bool leftWins =
                         (leftPreferred != request.preferred.end() &&
-                         leftPreferred->second ==
-                             left.component->id()) ||
-                        request.preferredComponents.count(
-                            left.component->id()) > 0;
+                         names(*left.component, leftPreferred->second)) ||
+                        liked(*left.component);
 
                     const bool rightWins =
                         (rightPreferred != request.preferred.end() &&
-                         rightPreferred->second ==
-                             right.component->id()) ||
-                        request.preferredComponents.count(
-                            right.component->id()) > 0;
+                         names(*right.component, rightPreferred->second)) ||
+                        liked(*right.component);
 
                     if (leftWins != rightWins) {
                         return leftWins;
@@ -731,12 +742,15 @@ SolverResult Solver::solve(const SolverRequest& request) const {
                 request.preferred.find(candidate.option->capability);
 
             if (liked != request.preferred.end() &&
-                liked->second == candidate.component->id()) {
+                (liked->second == candidate.component->id() ||
+                 liked->second == candidate.component->name())) {
 
                 reason = "preferred provider for " +
                          candidate.option->capability;
-            } else if (request.preferredComponents.count(
-                           candidate.component->id()) > 0 &&
+            } else if ((request.preferredComponents.count(
+                            candidate.component->id()) > 0 ||
+                        request.preferredComponents.count(
+                            candidate.component->name()) > 0) &&
                        frame.candidates.size() > 1) {
 
                 reason = "preferred on this machine";

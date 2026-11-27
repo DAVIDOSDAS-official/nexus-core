@@ -338,3 +338,21 @@ Resolves-To: google-carlito-fonts
 
 Capability: font-serif
 Resolves-To: google-noto-serif-fonts
+
+# The codecs add-on (0.2.20): formats Fedora and Debian leave out by
+# default, downloaded by the machine itself.
+
+Capability: video-codecs
+Resolves-To: libavcodec-freeworld
+
+Capability: gstreamer-codecs-bad
+Resolves-To: gstreamer1-plugins-bad-freeworld
+
+Capability: gstreamer-codecs-ugly
+Resolves-To: gstreamer1-plugins-ugly
+
+Capability: gstreamer-codecs-libav
+Resolves-To: gstreamer1-plugin-libav
+
+Capability: hardware-video-decode
+Resolves-To: mesa-va-drivers-freeworld | intel-media-driver
