@@ -99,6 +99,23 @@ check() {
     printf '%s\n' "${text}" | grep -E "^RUN .*qemu-user-static\)'; then .*Came back after the os stage removed them" > /dev/null ||
         { echo "MISSING: the desktop stage does not refuse botocore or qemu-user-static coming back"; problems=$((problems + 1)); }
 
+    # 0.2.23: every add-on the setup reminder names is offered by both
+    # editions (minimal leaves out gaming, on purpose). 0.2.20 named
+    # codecs there and the image did not have it.
+    local offeredKde offeredMinimal addon
+    offeredMinimal="$(printf '%s\n' "${text}" | sed -n 's/.*minimal) offered="\([^"]*\)".*/\1/p')"
+    offeredKde="$(printf '%s\n' "${text}" | sed -n 's/.* \*) *offered="\([^"]*\)".*/\1/p')"
+    for addon in $(sed -n 's/.*Add-ons (\([^)]*\)) were not chosen.*/\1/p' "${root}/image/first-boot/nexus-setup-reminder" |
+                   tr 'A-Z,' 'a-z ' ); do
+        [[ " ${offeredKde} " == *" ${addon} "* ]] ||
+            { echo "MISSING: the KDE edition does not offer ${addon}, which the reminder names"; problems=$((problems + 1)); }
+        [ "${addon}" = gaming ] && continue
+        [[ " ${offeredMinimal} " == *" ${addon} "* ]] ||
+            { echo "MISSING: the minimal edition does not offer ${addon}, which the reminder names"; problems=$((problems + 1)); }
+    done
+    printf '%s\n' "${text}" | grep -qE '^COPY .*components/profiles/codecs\.profile .*/usr/share/nexus/profile-pool/' ||
+        { echo "MISSING: codecs.profile is not copied into the image"; problems=$((problems + 1)); }
+
     # KDE Connect's ports stay closed (0.2.19, David): nothing in the
     # Containerfile adds the kdeconnect service, and the build refuses
     # an image where it is open.
@@ -121,8 +138,10 @@ if [ "${1:-}" = "--self-test" ]; then
     # name | file | sed expression that breaks it | what must be said
     while IFS='|' read -r name file expr expect; do
         rm -rf "${WORK}/t"; mkdir -p "${WORK}/t/image/prompt" "${WORK}/t/image/spectacle" \
-            "${WORK}/t/image/generated" "${WORK}/t/components/profiles" "${WORK}/t/components/aliases"
+            "${WORK}/t/image/generated" "${WORK}/t/components/profiles" "${WORK}/t/components/aliases" \
+            "${WORK}/t/image/first-boot"
         for f in image/Containerfile image/spectacle/spectaclerc components/profiles/kde.profile \
+                 image/first-boot/nexus-setup-reminder \
                  components/aliases/rpm.aliases image/generated/kde.rpm.list; do
             cp "${ROOT}/${f}" "${WORK}/t/${f}"
         done
@@ -149,8 +168,10 @@ KDE Connect opened|image/Containerfile|s/echo "Firewall: KDE Connect installed, 
 no refusal|image/Containerfile|s/--query-service=kdeconnect > \/dev\/null 2>\&1; then/--query-service=other > \/dev\/null 2>\&1; then/|does not refuse
 botocore kept|image/Containerfile|s/dnf remove -y python3-botocore python3-boto3 python3-s3transfer \${qemu};/true;/|are not removed and checked
 comeback unguarded|image/Containerfile|s/Came back after the os stage removed them/Came back/|does not refuse botocore
+codecs not offered on KDE|image/Containerfile|s/\*)       offered="base codecs /*)       offered="base /|KDE edition does not offer codecs
+codecs not copied|image/Containerfile|/components\/profiles\/codecs.profile/d|codecs.profile is not copied
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 17 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 19 planted removals were caught."
     exit "${failures}"
 fi
 

@@ -3,7 +3,7 @@
 Updated 26 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.22** (patches 1–151). **867 automated tests**: 862 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.23** (patches 1–152). **867 automated tests**: 862 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,23 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 152 (0.2.23): the codecs add-on is offered by both editions.** By Claude, 28 Nov.
+- Found verifying the 0.2.22 builds: in a container of the built KDE
+  image, `nexus setup codecs` said "Unknown profile: codecs". The
+  Containerfile offers add-ons from a list of its own (a new profile "is
+  not offered here until it is added to this list", on purpose), and
+  0.2.20 added codecs.profile but not to that list. 0.2.20's entry
+  above says first boot lists every profile; in the image it lists
+  that list. Wrong then, corrected here.
+- codecs.profile copied into the image and offered by KDE and minimal
+  (David's decision of 27 Nov: offered at first boot and in setup).
+- Test: `EverydayTools` now checks that every add-on the setup
+  reminder names is offered by both editions (gaming by KDE only) and
+  that codecs.profile is copied; 19 planted breaks, all caught. Run
+  against 0.2.22's tree it fails with exactly these three problems.
+  ctest 867: 862 passed, 5 skipped, 0 failed
+  (ctest-0.2.23-20261128-030533.log).
 
 **Patch 151 (0.2.22): fastfetch, with Nexus-CORE's logo and name.** By Claude, 27 Nov.
 - David's decision (27 Nov): fastfetch in both editions, showing

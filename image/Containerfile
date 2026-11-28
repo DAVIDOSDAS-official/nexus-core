@@ -1200,6 +1200,10 @@ RUN chmod 0755 /usr/libexec/nexus/timezone-reminder /usr/libexec/nexus/choose-ti
 # deleted: removing a COPYed file in a RUN fails under rootless podman.)
 # The minimal edition does not offer gaming: Steam alone wants more
 # memory than a machine that edition is for has.
+# codecs on both (0.2.23, David's decision of 27 Nov: downloaded by the
+# machine, offered at first boot and in setup). 0.2.20 added the
+# profile but not here, and the built image said "Unknown profile:
+# codecs".
 COPY components/profiles/base.profile \
      components/profiles/development.profile \
      components/profiles/gaming.profile \
@@ -1208,12 +1212,13 @@ COPY components/profiles/base.profile \
      components/profiles/school.profile \
      components/profiles/cybersecurity.profile \
      components/profiles/vpn.profile \
+     components/profiles/codecs.profile \
      /usr/share/nexus/profile-pool/
 RUN set -eu; \
     mkdir -p /usr/share/nexus/profiles; \
     case "${NEXUS_PROFILE}" in \
-        minimal) offered="base cybersecurity development hosting media school vpn" ;; \
-        *)       offered="base cybersecurity development gaming hosting media school vpn" ;; \
+        minimal) offered="base codecs cybersecurity development hosting media school vpn" ;; \
+        *)       offered="base codecs cybersecurity development gaming hosting media school vpn" ;; \
     esac; \
     for name in ${offered}; do \
         cp "/usr/share/nexus/profile-pool/${name}.profile" /usr/share/nexus/profiles/; \
