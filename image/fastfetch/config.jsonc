@@ -1,0 +1,49 @@
+// Nexus-CORE's fastfetch defaults (0.2.22). Read by fastfetch from
+// /etc/xdg/fastfetch/ -- one of the folders `fastfetch
+// --list-config-paths` names on Fedora 44 (fastfetch 2.68.1) -- when a
+// person has no ~/.config/fastfetch/config.jsonc of their own.
+//
+// The logo: Nexus-CORE's node-graph N (David), not Fedora's. Without
+// this, fastfetch picks its logo from ID= in /etc/os-release, which is
+// "fedora" (Nexus is built on Fedora). In the file, $1 is the nodes and
+// $2 the lines; with "type": "file" fastfetch replaces them with the
+// colours below (checked: $1 -> ESC[36m, $2 -> ESC[37m).
+//
+// The OS line: PRETTY_NAME, "Nexus-CORE <version> (<edition>)", and
+// the architecture. Nothing runs fastfetch on its own; type
+// `fastfetch` to see it.
+{
+    "logo": {
+        "type": "file",
+        "source": "/usr/share/nexus/fastfetch/nexus-logo.txt",
+        "color": {
+            "1": "cyan",
+            "2": "white"
+        }
+    },
+    "modules": [
+        "title",
+        "separator",
+        {
+            "type": "os",
+            "format": "{pretty-name} {arch}"
+        },
+        "host",
+        "kernel",
+        "uptime",
+        "packages",
+        "shell",
+        "display",
+        "de",
+        "wm",
+        "terminal",
+        "cpu",
+        "gpu",
+        "memory",
+        "disk",
+        "battery",
+        "locale",
+        "break",
+        "colors"
+    ]
+}

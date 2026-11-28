@@ -369,6 +369,18 @@ RUN set -eu; \
     fi; \
     rpm -q podman containers-common-extra
 
+# fastfetch, with Nexus-CORE's logo and name (0.2.22, David, 27 Nov).
+# Its system-wide config is read from /etc/xdg/fastfetch/ -- checked
+# with `fastfetch --list-config-paths` on Fedora 44 -- so a person's own
+# ~/.config/fastfetch/ still wins. Without it fastfetch shows Fedora's
+# logo: it goes by ID=fedora in os-release. Not run when a terminal
+# opens; nothing in /etc/profile.d calls it. 2.1 MB, from Fedora.
+RUN dnf install -y --setopt=install_weak_deps=False fastfetch \
+    && rpm -q fastfetch \
+    && dnf clean all
+COPY image/fastfetch/nexus-logo.txt /usr/share/nexus/fastfetch/nexus-logo.txt
+COPY image/fastfetch/config.jsonc /etc/xdg/fastfetch/config.jsonc
+
 # RPM Fusion, enabled on every image.
 #
 # Fedora ships only what it can legally and freely ship, so Steam, the

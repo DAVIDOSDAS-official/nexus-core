@@ -3,7 +3,7 @@
 Updated 26 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.21** (patches 1–150). **865 automated tests**: 860 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.22** (patches 1–151). **867 automated tests**: 862 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,34 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 151 (0.2.22): fastfetch, with Nexus-CORE's logo and name.** By Claude, 27 Nov.
+- David's decision (27 Nov): fastfetch in both editions, showing
+  Nexus-CORE, not Fedora; not run when a terminal opens.
+- Installed in the os stage (fastfetch 2.68.1, 2.1 MB, Fedora) and
+  rpm -q'd. Its logo: Nexus-CORE's node-graph N, as David drew it (four
+  corner nodes and a centre node, 21x11, plain ASCII),
+  /usr/share/nexus/fastfetch/nexus-logo.txt. Nodes teal, lines white.
+- **Where fastfetch reads a system-wide config: checked, not guessed.**
+  `fastfetch --list-config-paths` on Fedora 44 names the user's own
+  folder, then /etc/xdg/fastfetch/, then /etc/fastfetch/. The config is
+  /etc/xdg/fastfetch/config.jsonc, so a person's own
+  ~/.config/fastfetch/config.jsonc still wins.
+- **Colours: checked, not guessed.** `fastfetch --help logo-type` says
+  "file: Text file, printed with color code replacement" and the help
+  lists `--logo-color-[1-9]`; in a container a one-line logo with `$1`
+  and `$2` printed ESC[36m and ESC[37m with logo type "file", and `$1`
+  literally with "file-raw".
+- Why it is needed: os-release says ID=fedora (Nexus is built on it),
+  and fastfetch chooses its logo from ID. The OS line uses
+  `{pretty-name} {arch}` (a variable `fastfetch --help os-format`
+  lists): "Nexus-CORE <version> (<edition>) x86_64".
+- Tests (new): `Fastfetch` (the logo exactly David's N, plain ASCII,
+  with its colour marks; the config uses it as a "file" logo and
+  PRETTY_NAME; installed, rpm -q'd and copied; nothing at login runs
+  it) and `FastfetchSelfTest` (9 planted breaks, all caught).
+  tests/fastfetch-check.sh --image checks a built image. ctest 867:
+  862 passed, 5 skipped, 0 failed (ctest-0.2.22-20261127-191303.log).
 
 **Patch 150 (0.2.21): Amazon's cloud SDK and qemu-user-static out of both editions.** By Claude, 27 Nov.
 - David's decision on the step-5 report; glibc-all-langpacks kept.

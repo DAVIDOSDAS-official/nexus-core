@@ -95,6 +95,11 @@ add_test(NAME EverydayTools
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh ${PROJECT_SOURCE_DIR})
 add_test(NAME EverydayToolsSelfTest
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh --self-test ${PROJECT_SOURCE_DIR})
+# fastfetch shows Nexus-CORE's logo and name, not Fedora's (0.2.22).
+add_test(NAME Fastfetch
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/fastfetch-check.sh ${PROJECT_SOURCE_DIR})
+add_test(NAME FastfetchSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/fastfetch-check.sh --self-test ${PROJECT_SOURCE_DIR})
 # -y is the same as --yes, and nexus --help names both (0.2.17).
 add_test(NAME YesShortFlag
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/yes-short-flag-check.sh $<TARGET_FILE:nexus>
