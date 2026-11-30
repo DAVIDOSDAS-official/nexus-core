@@ -946,6 +946,24 @@ COPY image/wallpaper/nexus-wallpaper.desktop \
 # own settings win. Harmless where Spectacle is not installed (minimal).
 COPY image/spectacle/spectaclerc /etc/xdg/spectaclerc
 
+# Firefox and other GTK apps with their own title bar: minimize,
+# maximize and close, not GNOME's close button alone (0.2.25, the Acer).
+# kde-gtk-config (in the KDE list) follows the person's Plasma settings
+# at login; this default is what they get before that, and on an
+# edition without it. Checked after compiling: gsettings must read it.
+COPY image/gtk/90_nexus-window-buttons.gschema.override \
+     /usr/share/glib-2.0/schemas/90_nexus-window-buttons.gschema.override
+RUN set -eu; \
+    if ls /usr/share/glib-2.0/schemas/org.gnome.desktop.wm.preferences.gschema.xml > /dev/null 2>&1; then \
+        glib-compile-schemas --strict /usr/share/glib-2.0/schemas; \
+        layout="$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)"; \
+        echo "GTK window buttons: ${layout}"; \
+        [ "${layout}" = "':minimize,maximize,close'" ] || \
+            { echo "GTK window buttons are ${layout}, not minimize, maximize, close" >&2; exit 1; }; \
+    else \
+        echo "No GNOME window-manager schema in this edition; GTK window buttons left as they are."; \
+    fi
+
 RUN set -eu; \
     chmod 0755 /usr/libexec/nexus/apply-wallpaper; \
     login="$(ls /usr/share/wallpapers/nexus-base/contents/images/*.jpg | head -n 1)"; \

@@ -23,7 +23,10 @@
 #     KDE Connect's ports never opened, and the build refusing an image
 #     where they are;
 #   - Amazon's cloud SDK and qemu-user-static removed and checked gone
-#     (0.2.21), and refused if they come back.
+#     (0.2.21), and refused if they come back;
+#   - GTK apps get minimize, maximize and close (0.2.25, the Acer:
+#     Firefox had only close): kde-gtk-config in the KDE edition, and
+#     the button layout default copied, compiled and read back.
 #
 # --self-test takes each of those out of a copy of the tree and
 # requires this check to notice.
@@ -125,6 +128,21 @@ check() {
     printf '%s\n' "${text}" | grep -E '^RUN .*--query-service=kdeconnect.*exit 1' > /dev/null ||
         { echo "MISSING: the build does not refuse an image with KDE Connect's ports open"; problems=$((problems + 1)); }
 
+    # 0.2.25, the Acer: Firefox showed only a close button.
+    sed -n '/^Requires:/,/^[A-Z#]/p' "${kde}" | grep -qE '(^|[ ,])gtk-app-settings,?$' ||
+        { echo "MISSING: the KDE profile does not require gtk-app-settings"; problems=$((problems + 1)); }
+    grep -A1 -x 'Capability: gtk-app-settings' "${root}/components/aliases/rpm.aliases" |
+        grep -q '^Resolves-To: kde-gtk-config' ||
+        { echo "MISSING: on Fedora gtk-app-settings does not resolve to kde-gtk-config"; problems=$((problems + 1)); }
+    grep -qE '^kde-gtk-config[[:space:]]+# gtk-app-settings$' "${root}/image/generated/kde.rpm.list" ||
+        { echo "MISSING: the generated KDE list has no kde-gtk-config"; problems=$((problems + 1)); }
+    grep -qx "button-layout=':minimize,maximize,close'" "${root}/image/gtk/90_nexus-window-buttons.gschema.override" 2>/dev/null ||
+        { echo "MISSING: the GTK button layout default lacks minimize and maximize"; problems=$((problems + 1)); }
+    printf '%s\n' "${text}" | grep -qE '^COPY image/gtk/90_nexus-window-buttons\.gschema\.override +/usr/share/glib-2\.0/schemas/' ||
+        { echo "MISSING: the GTK button layout default is not copied"; problems=$((problems + 1)); }
+    printf '%s\n' "${text}" | grep -E "^RUN .*glib-compile-schemas --strict .*gsettings get org\.gnome\.desktop\.wm\.preferences button-layout.*minimize,maximize,close.*exit 1" > /dev/null ||
+        { echo "MISSING: the build does not read the GTK button layout back"; problems=$((problems + 1)); }
+
     return "${problems}"
 }
 
@@ -139,10 +157,11 @@ if [ "${1:-}" = "--self-test" ]; then
     while IFS='|' read -r name file expr expect; do
         rm -rf "${WORK}/t"; mkdir -p "${WORK}/t/image/prompt" "${WORK}/t/image/spectacle" \
             "${WORK}/t/image/generated" "${WORK}/t/components/profiles" "${WORK}/t/components/aliases" \
-            "${WORK}/t/image/first-boot"
+            "${WORK}/t/image/first-boot" "${WORK}/t/image/gtk"
         for f in image/Containerfile image/spectacle/spectaclerc components/profiles/kde.profile \
                  image/first-boot/nexus-setup-reminder \
-                 components/aliases/rpm.aliases image/generated/kde.rpm.list; do
+                 components/aliases/rpm.aliases image/generated/kde.rpm.list \
+                 image/gtk/90_nexus-window-buttons.gschema.override; do
             cp "${ROOT}/${f}" "${WORK}/t/${f}"
         done
         sed -i "${expr}" "${WORK}/t/${file}"
@@ -171,15 +190,20 @@ botocore kept|image/Containerfile|s/dnf remove -y python3-botocore python3-boto3
 comeback unguarded|image/Containerfile|s/Came back after the os stage removed them/Came back/|does not refuse botocore
 codecs not offered on KDE|image/Containerfile|s/\*)       offered="base codecs /*)       offered="base /|KDE edition does not offer codecs
 codecs not copied|image/Containerfile|/components\/profiles\/codecs.profile/d|codecs.profile is not copied
+no GTK settings|components/profiles/kde.profile|s/^ gtk-app-settings$//|does not require gtk-app-settings
+no kde-gtk-config|image/generated/kde.rpm.list|/^kde-gtk-config /d|no kde-gtk-config
+close only|image/gtk/90_nexus-window-buttons.gschema.override|s/:minimize,maximize,close/appmenu:close/|lacks minimize and maximize
+layout not copied|image/Containerfile|/^COPY image\/gtk\/90_nexus-window-buttons/d|is not copied
+layout not read back|image/Containerfile|s/exit 1; }; \\$/true; }; \\/|does not read the GTK button layout back
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 20 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 25 planted removals were caught."
     exit "${failures}"
 fi
 
 ROOT="${1:-}"
 [ -d "${ROOT}" ] || { echo "Use: $0 <source tree>" >&2; exit 2; }
 if check "${ROOT}"; then
-    echo "rsync, parted, the prompt, Spectacle's defaults and the disk manager are in; the KDE edition's beginner set too, KDE Connect closed."
+    echo "rsync, parted, the prompt, Spectacle's defaults and the disk manager are in; the KDE edition's beginner set too, KDE Connect closed; GTK apps get minimize and maximize."
     exit 0
 fi
 exit 1

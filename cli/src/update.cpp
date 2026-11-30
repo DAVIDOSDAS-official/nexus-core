@@ -237,11 +237,9 @@ int commandUpdate(
             nexus::system::compareWithRegistry(system, remote,
                                                runningBuild(system));
             // The weekly build makes a new image even when Nexus itself
-            // did not change: same version, newer Fedora packages.
-            if (system.available && system.version == NEXUS_VERSION) {
-                system.version = std::string(NEXUS_VERSION) +
-                    ", rebuilt with Fedora's latest updates";
-            }
+            // did not change: same version, newer Fedora packages. Never
+            // the bare running version (0.2.25).
+            nexus::system::nameAgainstRunning(system, NEXUS_VERSION);
         }
     }
 

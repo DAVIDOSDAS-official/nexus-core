@@ -53,3 +53,4 @@ liberation-serif-fonts          # font-metric-serif
 liberation-mono-fonts           # font-metric-mono
 google-carlito-fonts            # font-metric-calibri
 google-noto-serif-fonts         # font-serif
+kde-gtk-config                  # gtk-app-settings

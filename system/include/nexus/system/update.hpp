@@ -78,6 +78,13 @@ RemoteImage parseImageInspect(const std::string& json);
 // newer when its digest is neither the running one nor the staged one.
 void compareWithRegistry(SystemUpdate& system, const RemoteImage& remote);
 
+// What an available update is called, held against the version that
+// runs (0.2.25, the Acer): never the bare running version, as if it
+// were new. A newer build of the same Nexus version (the weekly
+// rebuild: same Nexus, newer Fedora packages) says so. Nothing changes
+// when no update is available.
+void nameAgainstRunning(SystemUpdate& system, const std::string& runningVersion);
+
 // ---------------------------------------------------------------------
 // An update never goes backwards (0.1.95, round-4 audit M5).
 //

@@ -66,6 +66,7 @@ add_executable(component_test
     unit/plan_apply_test.cpp
     unit/add_on_choices_test.cpp
     unit/checked_plan_size_test.cpp
+    unit/leftovers_test.cpp
 )
 
 # add_on_choices_test reads the real profiles and aliases (0.2.18).

@@ -687,3 +687,128 @@ TEST(UpdateLinesTest, HeldAppsCarryWhy) {
     // Written by a Nexus before 0.2.6: no fourth field, not held.
     EXPECT_TRUE(lines.apps[2].held.empty());
 }
+
+// ---------------------------------------------------------------------
+// 0.2.25, the Acer: "Update available: Nexus 0.2.24" with 0.2.24 running.
+
+// David's `rpm-ostree status` on the Acer, 30 Nov 2026 (0.2.24 booted,
+// 34 packages layered), as he pasted it.
+static const char* kAcer =
+    "State: idle\n"
+    "Deployments:\n"
+    "\xe2\x97\x8f ostree-image-signed:docker://ghcr.io/davidosdas-official/nexus-core:kde\n"
+    "                   Digest: sha256:b685294a7c340ad7e3bdf27ecb439e2fdb7e994a916b74753793e8379f8fdc0e\n"
+    "                  Version: 44.20261130.0 (2026-11-30T20:54:10Z)\n"
+    "          LayeredPackages: 'gcc-c++' aircrack-ng alsa-utils cmake cockpit cockpit-podman distrobox gamemode gamescope gdb git gobuster gstreamer1-plugin-libav\n"
+    "                           gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly intel-media-driver isoimagewriter john ktouch libavcodec-freeworld make\n"
+    "                           mangohud mesa-vulkan-drivers ninja-build nmap plasma-nm-openvpn python3-pip radare2 thunderbird wireguard-tools wireshark xournalpp\n"
+    "\n"
+    "  ostree-image-signed:docker://ghcr.io/davidosdas-official/nexus-core:kde\n"
+    "                   Digest: sha256:6eab53ba650aa1b4dbb317776214e0dc33e0ea9db02392b8fd88d65afca133bb\n"
+    "                  Version: 44.20261130.0 (2026-11-30T14:59:16Z)\n"
+    "          LayeredPackages: 'gcc-c++' aircrack-ng alsa-utils cmake cockpit cockpit-podman distrobox elisa-player gamemode gamescope gdb git gobuster\n";
+
+static RemoteImage registryAt(const std::string& digest, const std::string& version,
+                              const std::string& created) {
+    RemoteImage remote;
+    remote.ok = true;
+    remote.digest = digest;
+    remote.nexusVersion = version;
+    remote.created = created;
+    return remote;
+}
+
+// The hypothesis ruled out: what is compared is the image's Digest,
+// which layered packages do not change. The registry's 0.2.24 against
+// the Acer's layered 0.2.24 is up to date, and nothing is announced.
+TEST(UpdateNotifyTest, ALayeredDeploymentOfTheRegistrysBuildIsUpToDate) {
+    auto u = parseSystemUpdate(kAcer);
+    EXPECT_EQ(u.digest, "sha256:b685294a7c340ad7e3bdf27ecb439e2fdb7e994a916b74753793e8379f8fdc0e");
+    EXPECT_FALSE(u.staged);
+    RunningBuild running{"0.2.24", u.built, "20261130"};
+    compareWithRegistry(u, registryAt(u.digest, "0.2.24", "2026-11-30T20:54:10Z"), running);
+    nameAgainstRunning(u, "0.2.24");
+    EXPECT_FALSE(u.available);
+    EXPECT_FALSE(u.refused);
+    EXPECT_EQ(updateSummary(u, {}), "");
+}
+
+// What the Acer did show: 0.2.24 downloaded by `nexus update --apply`,
+// 0.2.23 still running until the restart. rpm-ostree printed no
+// "Staged: yes", so before 0.2.25 the build that was waiting was
+// announced as new.
+TEST(UpdateNotifyTest, TheBuildWaitingForARestartIsNotAnnounced) {
+    const std::string waiting = "sha256:b685294a7c340ad7e3bdf27ecb439e2fdb7e994a916b74753793e8379f8fdc0e";
+    const std::string status =
+        "State: idle\n"
+        "Deployments:\n"
+        "  ostree-image-signed:docker://ghcr.io/davidosdas-official/nexus-core:kde\n"
+        "                   Digest: " + waiting + "\n"
+        "                  Version: 44.20261130.0 (2026-11-30T20:54:10Z)\n"
+        "          LayeredPackages: aircrack-ng git xournalpp\n"
+        "\n"
+        "\xe2\x97\x8f ostree-image-signed:docker://ghcr.io/davidosdas-official/nexus-core:kde\n"
+        "                   Digest: sha256:6eab53ba650aa1b4dbb317776214e0dc33e0ea9db02392b8fd88d65afca133bb\n"
+        "                  Version: 44.20261130.0 (2026-11-30T14:59:16Z)\n"
+        "          LayeredPackages: aircrack-ng git xournalpp\n";
+    auto u = parseSystemUpdate(status);
+    EXPECT_TRUE(u.staged);
+    EXPECT_EQ(u.stagedDigest, waiting);
+    EXPECT_EQ(u.stagedVersion, "44.20261130.0");
+    RunningBuild running{"0.2.23", u.built, "20261130"};
+    compareWithRegistry(u, registryAt(waiting, "0.2.24", "2026-11-30T20:54:10Z"), running);
+    nameAgainstRunning(u, "0.2.23");
+    EXPECT_FALSE(u.available);
+    EXPECT_EQ(updateSummary(u, {}), "");
+
+    // The overload without the running build decides the same way.
+    auto plain = parseSystemUpdate(status);
+    compareWithRegistry(plain, registryAt(waiting, "0.2.24", "2026-11-30T20:54:10Z"));
+    EXPECT_FALSE(plain.available);
+
+    // A build newer than the one waiting is still announced.
+    auto newer = parseSystemUpdate(status);
+    compareWithRegistry(newer, registryAt("sha256:3333", "0.2.25", "2026-12-01T10:00:00Z"), running);
+    EXPECT_TRUE(newer.available);
+    EXPECT_EQ(updateSummary(newer, {}), "Nexus 0.2.25");
+}
+
+// Packages added or removed make a new deployment of the same build:
+// that is not a new build waiting.
+TEST(UpdateNotifyTest, APendingDeploymentOfTheSameBuildIsNotStaged) {
+    const auto u = parseSystemUpdate(
+        "Deployments:\n"
+        "  ostree-image-signed:docker://ghcr.io/x/y:kde\n"
+        "                   Digest: sha256:7551\n"
+        "                  Version: 44.20261130.0 (2026-11-30T20:54:10Z)\n"
+        "          LayeredPackages: aircrack-ng\n"
+        "\n"
+        "\xe2\x97\x8f ostree-image-signed:docker://ghcr.io/x/y:kde\n"
+        "                   Digest: sha256:7551\n"
+        "                  Version: 44.20261130.0 (2026-11-30T20:54:10Z)\n"
+        "          LayeredPackages: aircrack-ng git xournalpp\n");
+    EXPECT_EQ(u.pendingDigest, "sha256:7551");
+    EXPECT_FALSE(u.staged);
+    EXPECT_TRUE(u.stagedDigest.empty());
+}
+
+// The notification never names the running version as if it were new.
+TEST(UpdateNotifyTest, NeverAnnouncesTheRunningVersionAsNew) {
+    auto u = parseSystemUpdate(kAcer);
+    RunningBuild running{"0.2.24", u.built, "20261130"};
+    // A newer build of the same Nexus version (the weekly rebuild).
+    compareWithRegistry(u, registryAt("sha256:4444", "0.2.24", "2026-12-06T03:00:00Z"), running);
+    nameAgainstRunning(u, "0.2.24");
+    ASSERT_TRUE(u.available);
+    EXPECT_NE(updateSummary(u, {}), "Nexus 0.2.24");
+    EXPECT_EQ(updateSummary(u, {}), "Nexus 0.2.24, rebuilt with Fedora's latest updates");
+
+    // A different version is named as it is; nothing available, nothing named.
+    auto next = parseSystemUpdate(kAcer);
+    compareWithRegistry(next, registryAt("sha256:5555", "0.2.25", "2026-12-01T03:00:00Z"), running);
+    nameAgainstRunning(next, "0.2.24");
+    EXPECT_EQ(updateSummary(next, {}), "Nexus 0.2.25");
+    SystemUpdate none;
+    nameAgainstRunning(none, "0.2.24");
+    EXPECT_EQ(none.version, "");
+}

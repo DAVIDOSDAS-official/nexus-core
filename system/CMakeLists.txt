@@ -48,6 +48,7 @@ add_library(nexus_system
     src/security_audit.cpp
     src/pins.cpp
     src/site_copy.cpp
+    src/leftovers.cpp
 )
 
 target_include_directories(nexus_system

@@ -40,7 +40,12 @@ Requires: desktop-session,
  font-metric-serif,
  font-metric-mono,
  font-metric-calibri,
- font-serif
+ font-serif,
+ gtk-app-settings
+# gtk-app-settings (0.2.25, the Acer): Firefox and other GTK apps
+# showed only a close button. Without KDE's GTK settings module they
+# fall back to GNOME's layout (appmenu:close); kde-gtk-config hands
+# them Plasma's buttons, theme and fonts.
 # From word-processor on (0.2.19, David, 26 Nov): beginner-friendly like
 # Pop!_OS or Linux Mint -- office, video and music, a calculator,
 # printing and scanning, the webcam, the phone, a system monitor, and

@@ -5,6 +5,7 @@
 
 #include "cli.hpp"
 
+#include <nexus/system/leftovers.hpp>
 #include <nexus/system/network_firmware.hpp>
 
 #include <thread>
@@ -934,6 +935,33 @@ int commandDoctor(
         }
 
         findings.push_back(std::move(updates));
+
+        // Packages an add-on no longer uses (0.2.25, Preview 4). A
+        // machine set up before an add-on changed keeps what it layered
+        // then: the Acer still had the xournalpp RPM (186 packages with
+        // texlive) and the full git after 0.2.18 moved to Flathub and
+        // git-core. Named, with the commands to swap; nothing is changed.
+        for (const auto& d : readDeployments()) {
+            if (!d.booted) continue;
+            const auto leftovers = nexus::system::findAddOnLeftovers(d.layered);
+            if (leftovers.empty()) break;
+            nexus::Finding old;
+            old.check = "Old add-on parts";
+            old.health = nexus::Health::Warning;
+            old.detail = std::to_string(leftovers.size()) +
+                " package(s) added by an earlier version of an add-on, which no "
+                "longer uses them. They still work; swapping saves space and updates.";
+            for (const auto& leftover : leftovers) {
+                old.examples.push_back(leftover.package + ": since " + leftover.since +
+                                       " the add-on uses " + leftover.now);
+                for (const auto& command : leftover.swap) {
+                    old.examples.push_back("    " + command);
+                }
+            }
+            old.total = old.examples.size();
+            findings.push_back(std::move(old));
+            break;
+        }
     }
 
     // A change that started and never finished. The machine may have

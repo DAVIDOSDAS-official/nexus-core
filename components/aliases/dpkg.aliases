@@ -350,3 +350,8 @@ Resolves-To: gstreamer1.0-libav
 
 Capability: hardware-video-decode
 Resolves-To: mesa-va-drivers | intel-media-va-driver
+
+# GTK apps (Firefox) follow Plasma's window buttons, theme and fonts
+# (0.2.25, the Acer: Firefox had only a close button).
+Capability: gtk-app-settings
+Resolves-To: kde-config-gtk-style

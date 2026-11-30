@@ -48,6 +48,7 @@ SystemUpdate parseSystemUpdate(const std::string& statusText) {
     // order.
     bool pending = false;
     bool seenAny = false;
+    std::string pendingVersion;
 
     while (std::getline(lines, line)) {
         const std::string text = trim(line);
@@ -128,6 +129,7 @@ SystemUpdate parseSystemUpdate(const std::string& statusText) {
             }
             if (pending) {
                 out.pendingBuilt = built;
+                pendingVersion = deploymentVersion;
             }
         } else if (key == "Digest") {
             deploymentDigest = value;
@@ -146,6 +148,18 @@ SystemUpdate parseSystemUpdate(const std::string& statusText) {
             out.stagedVersion = deploymentVersion;
             out.stagedDigest = deploymentDigest;
         }
+    }
+
+    // A different build that starts at the next restart is one that
+    // waits for it (0.2.25): said as staged even where rpm-ostree prints
+    // no "Staged: yes" line, so `nexus update` says "Ready ... waits for
+    // a restart" rather than "up to date". A pending deployment of the
+    // same build (packages added or removed) is not a new build.
+    if (!out.staged && !out.pendingDigest.empty() &&
+        out.pendingDigest != out.digest) {
+        out.staged = true;
+        out.stagedDigest = out.pendingDigest;
+        out.stagedVersion = pendingVersion;
     }
 
     return out;
@@ -205,8 +219,15 @@ void compareWithRegistry(SystemUpdate& system, const RemoteImage& remote) {
     if (!remote.ok || system.digest.empty()) {
         return;
     }
-    if (remote.digest == system.stagedDigest) {
-        return;   // already downloaded; waiting for a restart
+    // Already downloaded and waiting for a restart. The deployment that
+    // starts next counts too (0.2.25, the Acer): plain `rpm-ostree
+    // status` prints no "Staged: yes", so stagedDigest stayed empty and,
+    // between `nexus update --apply` and the restart, the daily check
+    // announced the very build that was waiting ("Update available:
+    // Nexus 0.2.24"), and KDE kept that notification after the restart.
+    if (remote.digest == system.stagedDigest ||
+        (!system.pendingDigest.empty() && remote.digest == system.pendingDigest)) {
+        return;
     }
     if (remote.digest != system.digest) {
         system.available = true;
@@ -214,6 +235,15 @@ void compareWithRegistry(SystemUpdate& system, const RemoteImage& remote) {
             ? std::string("a new image")
             : remote.nexusVersion;
         system.date = remote.created;
+    }
+}
+
+void nameAgainstRunning(SystemUpdate& system, const std::string& runningVersion) {
+    // Moved here from cli/src/update.cpp in 0.2.25, unchanged in what it
+    // says, so the rule has a test.
+    if (system.available && !runningVersion.empty() &&
+        system.version == runningVersion) {
+        system.version = runningVersion + ", rebuilt with Fedora's latest updates";
     }
 }
 
@@ -431,7 +461,8 @@ void compareWithRegistry(SystemUpdate& system, const RemoteImage& remote,
     }
     system.offeredDigest = remote.digest;
     // The build that runs, or the one already waiting: nothing offered.
-    if (remote.digest == system.digest || remote.digest == system.stagedDigest) {
+    if (remote.digest == system.digest || remote.digest == system.stagedDigest ||
+        (!system.pendingDigest.empty() && remote.digest == system.pendingDigest)) {
         compareWithRegistry(system, remote);
         return;
     }

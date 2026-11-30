@@ -3,7 +3,7 @@
 Updated 30 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.24** (patches 1–153). **874 automated tests**: 869 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.25** (patches 1–154). **881 automated tests**: 876 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,71 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 154 (0.2.25): Firefox's window buttons, the false "Update available", old add-on parts in doctor.** By Claude, 30 Nov. From David's 0.2.24 on the Acer.
+- **Firefox had only a close button.** Cause confirmed in the built
+  kde-0.2.24 image: kde-gtk-config was not installed (no gtkconfig kded
+  module), and GTK's layout was GNOME's default, `gsettings get
+  org.gnome.desktop.wm.preferences button-layout` = 'appmenu:close'.
+  Fix: new capability gtk-app-settings in kde.profile, resolving to
+  kde-gtk-config (Fedora) / kde-config-gtk-style (Debian); kde.rpm.list
+  regenerated with image/generate-lists.sh (the only change is that
+  line). Also a system default for every edition,
+  image/gtk/90_nexus-window-buttons.gschema.override
+  (':minimize,maximize,close'), compiled with --strict at build time and
+  read back with gsettings; the build fails if it reads anything else.
+  kde-gtk-config writes the person's own Plasma choice over it at login.
+- **"Update available: Nexus 0.2.24" with 0.2.24 running.** Hypothesis
+  (compares the full checksum with layered packages) **ruled out**:
+  both the notifier and `nexus update` run the same code
+  (cli/src/update.cpp, `nexus update notify` is the same command with
+  notify set), and both compare the image's `Digest:` line, which
+  layered packages do not change. Test with David's exact status (34
+  layered, b685294a...) and the registry at the same digest: not
+  available, nothing announced. The real bug: a build already
+  downloaded and waiting for a restart was only recognised by a
+  "Staged: yes" line, which plain `rpm-ostree status` does not print. So
+  between `sudo nexus update --apply` and the restart, the daily check
+  announced the build that was waiting. The notification stays until
+  clicked (-t 0) and KDE keeps it in its history, so it was still there
+  after the restart into 0.2.24. Fixed in nexus::system: the deployment
+  that starts next counts as waiting when it is a different build
+  (parseSystemUpdate), and the registry's build is compared with it
+  too (compareWithRegistry, both forms). `nexus update` now says
+  "Ready ... waits for a restart" in that window instead of "up to
+  date". A pending deployment of the same build (packages added or
+  removed) is not called staged. The "rebuilt with Fedora's latest
+  updates" naming moved from the CLI to nameAgainstRunning, so the
+  running version is never announced bare.
+  "Since his first install": David pushes several builds a day, each a
+  real new image, plus this window after every update.
+- **`nexus doctor` names old add-on parts.** New nexus::system
+  findAddOnLeftovers (system/src/leftovers.cpp): layered packages an
+  add-on has since replaced, with the commands to swap. Now: xournalpp
+  (0.2.18: Flathub, `nexus app install com.github.xournalpp.xournalpp
+  --apply`, then `sudo nexus remove xournalpp --apply`) and git (0.2.18:
+  git-core is in the image, `sudo nexus remove git --apply`). Shown as
+  a warning "Old add-on parts"; read-only, changes nothing. David
+  already ran `sudo rpm-ostree uninstall xournalpp git` on the Acer, so
+  doctor will say nothing there after the restart; the Flathub
+  Xournal++ is his to add if he wants it.
+- Tests: `UpdateNotifyTest.*` (4; TheBuildWaitingForARestartIsNotAnnounced
+  **fails on 0.2.24's code**, checked by putting the old comparison back;
+  ALayeredDeploymentOfTheRegistrysBuildIsUpToDate passes on both, which
+  is what rules the hypothesis out), `LeftoversTest.*` (3, one holds
+  the table against the real profiles and aliases),
+  `EverydayToolsSelfTest` (25 breaks, 5 new). ctest 881: 876 passed,
+  5 skipped (rpm / root, as before), 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.25-1718.log).
+  check-shell-quoting: 0.
+- Verified in throwaway containers of the 0.2.24 images (not a 0.2.25
+  build): kde-gtk-config 6.8.3 installs and brings gtkconfig.so and the
+  GTK window-decorations module; with the override compiled, gsettings
+  reads ':minimize,maximize,close' on KDE **Passed** and on minimal
+  **Passed**. **Not run:** the 0.2.25 image build (not asked; no ISO).
+- **Needs real hardware:** Firefox showing minimize and maximize on the
+  Acer; no notification during the next update's restart window;
+  `nexus doctor` on a machine that still layers xournalpp or git.
 
 **Patch 153 (0.2.24): four fixes from David's 0.2.23 update on the Acer.** By Claude, 30 Nov.
 - **Print key opens Spectacle's chooser.** /etc/xdg/spectaclerc:
@@ -76,10 +141,11 @@ Fedora versions: 43 44".
   minimal has no Spectacle, the defaults file is harmless there);
   fastfetch --image **Passed** on both; prompt **Passed** on both (all 8
   HOME/folder combinations, in a login shell reading /etc/profile.d).
-- **Needs real hardware:** the Disk line on an installed machine (a
-  container cannot reproduce the composefs root or the /var bind mount);
-  the Print overlay on screen; setup's new numbers (needs a booted image
-  with rpm-ostree). A separate /var/home partition would not be shown.
+- **Real hardware (David, the Acer, 0.2.24, 30 Nov):** Print overlay
+  **Passed**; prompt shows ~ **Passed**; fastfetch "Disk (your files)"
+  line **Passed**. Still **Needs real hardware:** setup's new numbers
+  (needs a booted image with rpm-ostree). A separate /var/home partition
+  would not be shown.
   ISO not touched.
 
 **30 Nov (no version change): the published 0.2.23 images checked; Preview 4 prepared.** By Claude.
