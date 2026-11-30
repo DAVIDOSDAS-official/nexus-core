@@ -1,6 +1,6 @@
 # Nexus-CORE — status
 
-Updated 26 November 2026. Paste this at the start of a new session; it is
+Updated 30 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
 **Version 0.2.23** (patches 1–152). **867 automated tests**: 862 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
@@ -30,6 +30,29 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**30 Nov (no version change): the published 0.2.23 images checked; Preview 4 prepared.** By Claude.
+- Published images on ghcr, both nexus 0.2.23 (f98efa9), built 29 Nov:
+  kde sha256:bc1027f8a5a854cb435664356ca9f546bffb06a55cf71da0c222779c9982802e,
+  minimal sha256:a66909b96fddca45ec4c1b1df22ec01ec69e394c018c9c42da5aa83a66a79f60.
+- In a throwaway container of each, on the Acer (Pop!_OS, Intel Iris
+  Xe): `nexus setup codecs` (no --apply) **Passed** on both:
+  gpu-vendor-intel, plan = libavcodec-freeworld,
+  gstreamer1-plugins-bad-freeworld, gstreamer1-plugins-ugly,
+  gstreamer1-plugin-libav, intel-media-driver; no ffmpeg, no openh264.
+  A container is not a booted system, so `--commands` showed dnf, not
+  the single rpm-ostree transaction: **Needs real hardware.**
+  `tests/fastfetch-check.sh --image` **Passed** on both (the N in
+  teal and white, "Nexus-CORE 0.2.23 (kde|minimal) x86_64").
+- tests/fastfetch-check.sh marked executable in git (it was 100644;
+  ctest runs it through bash, so ctest was not affected).
+- docs/PREVIEW-4.md: how to build the two ISOs (GitHub's Installer ISO
+  workflow, never run before, or image/build-installer.sh here), how
+  to check them, and the Acer install checklist.
+- David's decision: Preview 4 ships without the welcome and tiling
+  (items 4 and 5); they head Preview 5 in Next.
+- This machine needs `sudo apt install xorriso cpio isomd5sum mtools`
+  before a local ISO build (missing since the reinstall).
 
 **Patch 152 (0.2.23): the codecs add-on is offered by both editions.** By Claude, 28 Nov.
 - Found verifying the 0.2.22 builds: in a container of the built KDE
@@ -2333,6 +2356,23 @@ boot menu, gamecheck (Elden Ring, CS2, Fortnite).
 disk-password keymap fix (0.1.34 ISO, 5 Oct).
 
 ## Next
+
+**Preview 5 headline (David, 30 Nov): the first-boot welcome, then
+opt-in tiling.** Both were items 4 and 5 of the Preview 4 task and were
+not started; Preview 4 ships without them (David's decision, 30 Nov).
+- **Welcome first.** Before building anything, check whether KDE's
+  Plasma Welcome (`plasma-welcome`) lets a distribution add its own
+  pages, and how. Use it if it does; otherwise propose a small Nexus
+  welcome and ask David before building it. Pages: the Shop (nothing
+  changes without a yes), `nexus help` and `nexus doctor`, updates and
+  rollback, the window shortcuts. Shown once per user, "don't show
+  again", openable later. No trackers, no network.
+- **Tiling second.** First check what Plasma 6's own tiling does (quick
+  tiling, the Super+T tile editor) before any KWin script such as
+  Polonium (if only on the KDE Store, a supply-chain question: pin by
+  hash or package it). Check, don't assume, what Shift+Super+arrows
+  already do in KWin. Then `nexus setup tiling`: reads first, changes
+  nothing without `--apply`, never on by default, with an undo.
 
 **After Preview 4 (David, 27 Nov): rpm-ostree overrides for the full
 codecs.** The codecs add-on (0.2.20) adds only what layering can add.
