@@ -14,7 +14,11 @@
 #   - sh (dash here, or bash as sh) sourcing it gets no error and no PS1;
 #   - a PS1 in ~/.bashrc, which runs after /etc/bashrc and so after
 #     this, wins (the order Fedora's /etc/bashrc gives; checked in a
-#     fedora:44 container on 26 Nov).
+#     fedora:44 container on 26 Nov);
+#   - the folder is shown as ~ for the home folder in either spelling,
+#     /home/<user> or /var/home/<user> (0.2.24, the Acer: the prompt
+#     said /var/home/davidosdas; on the image /home links to
+#     /var/home), and other folders as they are.
 set -u
 SCRIPT="${1:-}"
 if [ ! -f "${SCRIPT}" ]; then
@@ -24,7 +28,8 @@ fi
 SCRIPT="$(cd "$(dirname "${SCRIPT}")" && pwd)/$(basename "${SCRIPT}")"
 
 # What David uses (the Preview 4 brief), exactly.
-WANT='\n\[\e[1;36m\]\u@\h\[\e[0m\] \[\e[1;34m\]\w\[\e[0m\]\n\[\e[1;32m\]❯\[\e[0m\] '
+# 0.2.24: the folder comes from __nexus_pwd, not \w.
+WANT='\n\[\e[1;36m\]\u@\h\[\e[0m\] \[\e[1;34m\]$(__nexus_pwd)\[\e[0m\]\n\[\e[1;32m\]❯\[\e[0m\] '
 FEDORA='[\u@\h \W]\$ '
 
 failures=0
@@ -64,6 +69,38 @@ trap 'rm -rf "${HOME_DIR}"' EXIT
 printf 'PS1=%q\n. %q\nPS1="mine> "\n' "${FEDORA}" "${SCRIPT}" > "${HOME_DIR}/.bashrc"
 got="$(HOME="${HOME_DIR}" bash --rcfile "${HOME_DIR}/.bashrc" -i -c 'printf "%s" "$PS1"' 2>/dev/null)"
 [ "${got}" = 'mine> ' ] || fail "a PS1 in ~/.bashrc does not win" "${got}"
+
+# The folder as the prompt shows it: PS1 rendered (${PS1@P}) with
+# HOME and PWD set, colours and \001/\002 marks taken out, the second
+# line less "user@host ".
+folder() {
+    NEXUS_HOME="$1" NEXUS_PWD="$2" PS1_START="${FEDORA}" bash --norc --noprofile -i -c '
+        PS1="$PS1_START"; . "$0"
+        HOME="$NEXUS_HOME"; PWD="$NEXUS_PWD"
+        printf "%s" "${PS1@P}"' "${SCRIPT}" 2>/dev/null |
+        sed -e 's/\x1b\[[0-9;]*m//g' -e 's/[\x01\x02\r]//g' | sed -n '2p' | sed 's/^[^ ]* //'
+}
+
+# home | where the shell is | what the prompt must show
+while IFS='|' read -r home here want; do
+    got="$(folder "${home}" "${here}")"
+    [ "${got}" = "${want}" ] || fail "HOME=${home} PWD=${here} shows the wrong folder (want ${want})" "${got}"
+done <<'CASES'
+/home/u|/home/u|~
+/home/u|/var/home/u|~
+/var/home/u|/home/u|~
+/var/home/u|/var/home/u|~
+/home/u|/home/u/Documents|~/Documents
+/home/u|/var/home/u/Documents/a b|~/Documents/a b
+/var/home/u|/home/u/Pictures|~/Pictures
+/var/home/u/|/var/home/u/x|~/x
+/home/u|/var/homework|/var/homework
+/home/u|/home/u2|/home/u2
+/home/u|/var/home/u2/x|/var/home/u2/x
+/home/u|/|/
+/|/etc|/etc
+/home/u|/home/u/$(echo hacked)|~/$(echo hacked)
+CASES
 
 if [ "${failures}" -ne 0 ]; then
     echo "${failures} problem(s)."

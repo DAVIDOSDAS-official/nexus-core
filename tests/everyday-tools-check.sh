@@ -12,7 +12,7 @@
 #     `sudo parted` was "command not found");
 #   - /etc/profile.d/nexus-prompt.sh and /etc/xdg/spectaclerc are
 #     copied into the image;
-#   - Spectacle's defaults: whole screen, saved, copied, to
+#   - Spectacle's defaults: the chooser first (0.2.24), saved, copied, to
 #     ~/Pictures/Screenshots;
 #   - the KDE edition asks for a disk manager, resolved on Fedora to
 #     KDE Partition Manager, and the generated KDE list has it;
@@ -50,7 +50,7 @@ check() {
         { echo "MISSING: Spectacle's defaults are not copied to /etc/xdg"; problems=$((problems + 1)); }
 
     local rc="${root}/image/spectacle/spectaclerc"
-    for line in 'launchAction=TakeFullscreenScreenshot' 'autoSaveImage=true' \
+    for line in 'launchAction=TakeRectangularScreenshot' 'autoSaveImage=true' \
                 'clipboardGroup=PostScreenshotCopyImage' \
                 'imageSaveLocation[$e]=file://$HOME/Pictures/Screenshots'; do
         grep -qxF "${line}" "${rc}" 2>/dev/null ||
@@ -156,6 +156,7 @@ parted not checked|image/Containerfile|s/rpm -q rsync parted/rpm -q rsync/|parte
 prompt not copied|image/Containerfile|/nexus-prompt.sh \/etc\/profile.d/d|prompt is not copied
 spectaclerc not copied|image/Containerfile|/spectaclerc \/etc\/xdg\/spectaclerc/d|Spectacle's defaults are not copied
 no clipboard copy|image/spectacle/spectaclerc|s/PostScreenshotCopyImage/PostScreenshotDoNothing/|clipboardGroup
+whole screen at once|image/spectacle/spectaclerc|s/TakeRectangularScreenshot/TakeFullscreenScreenshot/|launchAction=TakeRectangularScreenshot
 no disk manager|components/profiles/kde.profile|s/^ disk-manager,$//|does not require disk-manager
 not in the list|image/generated/kde.rpm.list|/kde-partitionmanager/d|generated KDE list
 no LibreOffice Writer|image/generated/kde.rpm.list|/^libreoffice-writer /d|no libreoffice-writer
@@ -171,7 +172,7 @@ comeback unguarded|image/Containerfile|s/Came back after the os stage removed th
 codecs not offered on KDE|image/Containerfile|s/\*)       offered="base codecs /*)       offered="base /|KDE edition does not offer codecs
 codecs not copied|image/Containerfile|/components\/profiles\/codecs.profile/d|codecs.profile is not copied
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 19 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 20 planted removals were caught."
     exit "${failures}"
 fi
 

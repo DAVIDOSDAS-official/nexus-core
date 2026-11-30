@@ -12,6 +12,16 @@
 // The OS line: PRETTY_NAME, "Nexus-CORE <version> (<edition>)", and
 // the architecture. Nothing runs fastfetch on its own; type
 // `fastfetch` to see it.
+//
+// The Disk line (0.2.24, the Acer, 30 Nov): fastfetch's default showed
+// "Disk (/): 30.56 MiB / 30.56 MiB (100%)" in red -- the read-only
+// composefs image the system runs from, always full by design -- and a
+// "Disk (/etc)". Neither is where a person's files are. Those are in
+// /var/home (/home links there), on the /var mount, so the module is
+// told to show that mount only ("folders" matches mount points exactly;
+// checked with fastfetch 2.68.1 in the 0.2.23 image: "/" and "/usr"
+// would never be the user's disk, and a folder that is not a mount
+// point shows nothing).
 {
     "logo": {
         "type": "file",
@@ -40,7 +50,11 @@
         "cpu",
         "gpu",
         "memory",
-        "disk",
+        {
+            "type": "disk",
+            "key": "Disk (your files)",
+            "folders": "/var"
+        },
         "battery",
         "locale",
         "break",

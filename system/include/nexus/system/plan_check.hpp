@@ -1,9 +1,14 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <set>
 #include <string>
 #include <vector>
+
+namespace nexus {
+class Component;
+}
 
 namespace nexus::system {
 
@@ -261,5 +266,40 @@ ApplyDecision decideRemoval(
     const PlanCheck& check,
     bool assumeYes
 );
+
+
+// What a layered install will add, counted and sized from rpm-ostree's
+// checked list, not from Nexus's own plan (0.2.24, the Acer, 30 Nov:
+// setup said "New 168 packages, Download 141 MB, On disk about 512 MB";
+// rpm-ostree then layered 14 packages, 19.6 MB. Nexus's count took in
+// packages the image already has). Each package rpm-ostree lists as new
+// (layer.theirs) is looked up in the repository metadata Nexus read
+// (`universe`), by name, architecture and the version rpm-ostree chose.
+// A package not found there has no size: it is counted in `unsized`,
+// never guessed.
+struct CheckedPlanSize {
+    std::size_t packages = 0;
+    std::uint64_t download = 0;
+    std::uint64_t onDisk = 0;
+    std::size_t unsized = 0;
+};
+
+CheckedPlanSize sizeCheckedPlan(
+    const PlanCheck& layer,
+    const std::vector<nexus::Component>& universe
+);
+
+// "19.6 MB" -> "20 MB"; "1.2 GB"; "640 kB". Decimal units, as dnf and
+// rpm-ostree print them.
+std::string humanBytes(std::uint64_t bytes);
+
+// The New / Download / On disk lines for that list, each starting with
+// two spaces. Where sizes are missing it says so: "at least" when some
+// are known, "not known" when none are; never a bigger number.
+std::vector<std::string> describeCheckedPlan(const CheckedPlanSize& size);
+
+// When there is no checked list (dnf or rpm-ostree refused, or could
+// not be asked): one line saying nothing is counted.
+std::vector<std::string> describeUncheckedPlan();
 
 }

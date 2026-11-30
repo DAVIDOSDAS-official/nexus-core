@@ -3,7 +3,7 @@
 Updated 30 November 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.23** (patches 1–152). **867 automated tests**: 862 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (26 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.24** (patches 1–153). **874 automated tests**: 869 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,57 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 153 (0.2.24): four fixes from David's 0.2.23 update on the Acer.** By Claude, 30 Nov.
+- **Print key opens Spectacle's chooser.** /etc/xdg/spectaclerc:
+  launchAction=TakeRectangularScreenshot (was TakeFullscreenScreenshot).
+  Print runs plain `spectacle` (Spectacle's own kglobalaccel file), so
+  launchAction decides; the overlay lets you drag a region or pick the
+  screen or a window. Still saved to ~/Pictures/Screenshots and copied.
+  Keys and values checked against Spectacle 6.8.3's spectacle.kcfg in
+  the image, not guessed. Shift+Print still takes the whole screen.
+- **Prompt shows ~ for /var/home too.** /home links to /var/home on the
+  image and bash's \w only shortens $HOME's spelling. The prompt now uses
+  __nexus_pwd, which shortens $HOME and its /home <-> /var/home twin;
+  /var/homework or another user's folder are shown as they are.
+- **fastfetch's Disk line is the user's files.** The default showed the
+  read-only composefs root at 100% in red, and /etc. The disk module is
+  now `"folders": "/var"`, key "Disk (your files)". fastfetch 2.68.1's
+  `folders` matches mount points exactly (tested in the image).
+- **Setup/install summary from the checked plan.** On the image,
+  "New / Download / On disk" are printed after the checks, from
+  rpm-ostree's list of new packages (layer.theirs), sized from the
+  repository data for the version rpm-ostree chose
+  (nexus::system::sizeCheckedPlan / describeCheckedPlan). Missing sizes
+  are said ("at least ... (sizes known for N of M)" or "not known"),
+  never guessed. No checked plan: "not counted". Before, Nexus counted
+  its own plan, which took in packages the image already has (168 /
+  141 MB said; 14 / 19.6 MB layered). humanBytes moved to system/.
+- Tests (each fails on the old behaviour): `Prompt` (14 HOME/PWD cases;
+  the old prompt fails the /var/home ones), `EverydayToolsSelfTest`
+  (20 breaks, new: whole screen at once), `Fastfetch` /
+  `FastfetchSelfTest` (12 breaks, new: default disk, plain disk module,
+  unnamed line), `CheckedPlanSize.*` (6 unit tests),
+  `SetupSummaryFromCheckedPlan` (fails on 0.2.23's install.cpp). New
+  image-only check tests/spectacle-image-check.sh (fails on the 0.2.23
+  KDE image: launchAction=TakeFullscreenScreenshot). fastfetch-check.sh
+  --image now also runs with a read-only root and /var mounted, and
+  fails on any Disk line for / or /etc, read-only, or at 100% (fails on
+  0.2.23). ctest 874: 869 passed, 5 skipped, 0 failed
+  (ctest-0.2.24-20261130-1334.log).
+- **Built here** (desktop target, under systemd-inhibit, from an
+  uncommitted tree, so the images say d940624-dirty):
+  kde-0.2.24 f230cddc8349 (6.66 GB) and minimal-0.2.24 ed5878efb0b0
+  (4.74 GB), both exit 0 (image-{kde,minimal}-0.2.24-20261130-134005.log).
+- Verified in the built images: Spectacle check **Passed** (KDE;
+  minimal has no Spectacle, the defaults file is harmless there);
+  fastfetch --image **Passed** on both; prompt **Passed** on both (all 8
+  HOME/folder combinations, in a login shell reading /etc/profile.d).
+- **Needs real hardware:** the Disk line on an installed machine (a
+  container cannot reproduce the composefs root or the /var bind mount);
+  the Print overlay on screen; setup's new numbers (needs a booted image
+  with rpm-ostree). A separate /var/home partition would not be shown.
+  ISO not touched.
 
 **30 Nov (no version change): the published 0.2.23 images checked; Preview 4 prepared.** By Claude.
 - Published images on ghcr, both nexus 0.2.23 (f98efa9), built 29 Nov:

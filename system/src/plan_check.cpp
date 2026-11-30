@@ -1,5 +1,7 @@
 #include <nexus/system/plan_check.hpp>
 
+#include <nexus/component.hpp>
+
 #include <nexus/system/process.hpp>
 #include <nexus/system/rpm_version.hpp>
 
@@ -959,6 +961,84 @@ ApplyDecision decideRemoval(
     (void)planned;
     decision.allowed = true;
     return decision;
+}
+
+
+// 0.2.24, the Acer: the summary is rpm-ostree's list, sized from the
+// repository metadata. See plan_check.hpp.
+CheckedPlanSize sizeCheckedPlan(
+    const PlanCheck& layer,
+    const std::vector<nexus::Component>& universe
+) {
+    CheckedPlanSize size;
+    size.packages = layer.theirs.size();
+    for (const std::string& key : layer.theirs) {
+        const auto chosen = layer.changes.versions.find(key);
+        const nexus::Component* found = nullptr;
+        for (const nexus::Component& component : universe) {
+            if (packageKey(component.name(), component.architecture()) != key) {
+                continue;
+            }
+            // The version rpm-ostree chose, where it said; another
+            // version's size is not this package's size.
+            if (chosen != layer.changes.versions.end() && !chosen->second.empty() &&
+                compareRpmVersions(component.version(), chosen->second) != 0) {
+                continue;
+            }
+            found = &component;
+            break;
+        }
+        if (found == nullptr || found->downloadSize() == 0) {
+            ++size.unsized;
+            continue;
+        }
+        size.download += found->downloadSize();
+        size.onDisk += found->installedSize();
+    }
+    return size;
+}
+
+std::string humanBytes(std::uint64_t bytes) {
+    char buf[32];
+    if (bytes >= 1000ULL * 1000 * 1000) {
+        std::snprintf(buf, sizeof buf, "%.1f GB", bytes / 1e9);
+    } else if (bytes >= 1000ULL * 1000) {
+        std::snprintf(buf, sizeof buf, "%.0f MB", bytes / 1e6);
+    } else {
+        std::snprintf(buf, sizeof buf, "%.0f kB", bytes / 1e3);
+    }
+    return buf;
+}
+
+std::vector<std::string> describeCheckedPlan(const CheckedPlanSize& size) {
+    std::vector<std::string> lines;
+    if (size.packages == 0) {
+        lines.push_back("  New         none: rpm-ostree's checked plan adds no new package");
+        return lines;
+    }
+    lines.push_back("  New         " + std::to_string(size.packages) +
+                    " package(s), from rpm-ostree's checked plan");
+    const std::size_t known = size.packages - size.unsized;
+    if (known == 0) {
+        lines.push_back("  Download    not known: no size for these packages in the "
+                        "repository data; rpm-ostree shows it when it fetches them");
+        lines.push_back("  On disk     not known");
+        return lines;
+    }
+    const std::string partial =
+        size.unsized == 0 ? ""
+                          : " (sizes known for " + std::to_string(known) + " of " +
+                                std::to_string(size.packages) + ")";
+    lines.push_back(std::string("  Download    ") + (size.unsized == 0 ? "" : "at least ") +
+                    humanBytes(size.download) + partial);
+    lines.push_back(std::string("  On disk     ") + (size.unsized == 0 ? "about " : "at least ") +
+                    humanBytes(size.onDisk) + partial);
+    return lines;
+}
+
+std::vector<std::string> describeUncheckedPlan() {
+    return {"  New         not counted: there is no checked plan from dnf and "
+            "rpm-ostree (the lines above say why)"};
 }
 
 }

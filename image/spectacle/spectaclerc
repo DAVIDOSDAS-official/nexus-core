@@ -1,16 +1,27 @@
-# /etc/xdg/spectaclerc -- Nexus's defaults for Spectacle (0.2.15).
+# /etc/xdg/spectaclerc -- Nexus's defaults for Spectacle (0.2.15, 0.2.24).
 #
-# The Acer, 25 Nov 2026: Print Screen asked for a region, then an
-# "accept", then "Save As", and nothing reached the clipboard. With
-# these, Print Screen takes the whole screen, saves it to
-# ~/Pictures/Screenshots and copies it, with nothing to answer.
+# Print Screen runs plain `spectacle` (Print in Spectacle's own
+# /usr/share/kglobalaccel/org.kde.spectacle.desktop), which does what
+# launchAction says.
 #
-# Keys from Spectacle 6.8.3's own spectacle.kcfg (Fedora 44). Defaults
-# only: anything set in Spectacle's settings goes to ~/.config/spectaclerc,
-# which wins key by key (checked with kreadconfig6, 26 Nov).
+# 0.2.24, the Acer (30 Nov): Print Screen took the whole screen at once.
+# David wants what Pop!_OS does: a chooser first. TakeRectangularScreenshot
+# opens Spectacle's selection overlay over the screen: drag out a region,
+# or pick the whole screen or a window from the choices it shows
+# ("Take a Screenshot:"). Shift+Print still takes the whole screen
+# (`spectacle -f`), Meta+Print the active window.
+#
+# Whatever is taken is saved to ~/Pictures/Screenshots and copied to the
+# clipboard, with no "Save As" to answer (0.2.15: the Acer asked for a
+# region, an accept, then "Save As", and nothing reached the clipboard).
+#
+# Keys and values from Spectacle 6.8.3's own
+# /usr/share/config.kcfg/spectacle.kcfg (Fedora 44, read from the 0.2.23
+# KDE image on 30 Nov). Defaults only: anything set in Spectacle's
+# settings goes to ~/.config/spectaclerc, which wins key by key.
 
 [General]
-launchAction=TakeFullscreenScreenshot
+launchAction=TakeRectangularScreenshot
 autoSaveImage=true
 clipboardGroup=PostScreenshotCopyImage
 

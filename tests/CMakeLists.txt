@@ -65,6 +65,7 @@ add_executable(component_test
     unit/site_copy_test.cpp
     unit/plan_apply_test.cpp
     unit/add_on_choices_test.cpp
+    unit/checked_plan_size_test.cpp
 )
 
 # add_on_choices_test reads the real profiles and aliases (0.2.18).
@@ -105,6 +106,12 @@ add_test(NAME YesShortFlag
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/yes-short-flag-check.sh $<TARGET_FILE:nexus>
                  ${PROJECT_SOURCE_DIR}/components/profiles)
 set_tests_properties(YesShortFlag PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+# On the image, install and setup count and size rpm-ostree's checked
+# list, not Nexus's own plan (0.2.24, the Acer: 168 packages and 141 MB
+# said, 14 and 19.6 MB layered).
+add_test(NAME SetupSummaryFromCheckedPlan
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/setup-summary-check.sh ${PROJECT_SOURCE_DIR})
+
 # The prompt is set only for interactive bash with a default PS1.
 add_test(NAME Prompt
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/prompt-check.sh ${PROJECT_SOURCE_DIR}/image/prompt/nexus-prompt.sh)

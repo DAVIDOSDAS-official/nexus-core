@@ -11,17 +11,9 @@ namespace {
 
 // ---------------------------------------------------------------------
 // For `install`: the facts a person decides on, in their words.
-std::string humanBytes(std::uint64_t bytes) {
-    char buf[32];
-    if (bytes >= 1000ULL * 1000 * 1000) {
-        std::snprintf(buf, sizeof buf, "%.1f GB", bytes / 1e9);
-    } else if (bytes >= 1000ULL * 1000) {
-        std::snprintf(buf, sizeof buf, "%.0f MB", bytes / 1e6);
-    } else {
-        std::snprintf(buf, sizeof buf, "%.0f kB", bytes / 1e3);
-    }
-    return buf;
-}
+// humanBytes moved to nexus::system (0.2.24), beside the checked-plan
+// summary that also uses it.
+using nexus::system::humanBytes;
 
 // "rpmfusion-free-updates" -> "RPM Fusion (free)". The repository id is
 // kept in brackets: it is what a person searching for help will need.
@@ -261,13 +253,19 @@ int commandInstall(
         std::cout << "  Already installed.\n";
         return 0;
     }
-    std::cout << "  New         " << expected.size()
-              << " package(s), counting what it needs\n";
-    if (download > 0) {
+    // On the image the count and sizes come from rpm-ostree's checked
+    // list, printed after the checks (0.2.24, the Acer: Nexus's own
+    // count took in packages the image already has).
+    const bool imageBased = useRpm && nexus::system::isImageBased();
+    if (!imageBased) {
+        std::cout << "  New         " << expected.size()
+                  << " package(s), counting what it needs\n";
+    }
+    if (!imageBased && download > 0) {
         std::cout << "  Download    " << (sizesKnown ? "" : "at least ")
                   << humanBytes(download) << "\n";
     }
-    if (onDisk > 0) {
+    if (!imageBased && onDisk > 0) {
         std::cout << "  On disk     about " << humanBytes(onDisk) << "\n";
     }
 
@@ -401,7 +399,7 @@ int commandInstall(
     // and takes weak dependencies dnf's check leaves out. Its list is
     // the one that will run, so it is the one asked for and shown
     // (0.1.91, round-4 audit M3).
-    const bool layering = useRpm && nexus::system::isImageBased();
+    const bool layering = imageBased;
     nexus::system::PlanCheck layer;
 
     if (layering && (check.agreement == nexus::system::PlanAgreement::Agrees ||
@@ -448,6 +446,16 @@ int commandInstall(
             for (const std::string& line : layer.changes.describeBeyondInstalling()) {
                 std::cout << "                " << line << "\n";
             }
+        }
+    }
+    if (layering) {
+        const bool checked = layer.agreement == nexus::system::PlanAgreement::Agrees ||
+                             layer.agreement == nexus::system::PlanAgreement::Differs;
+        for (const std::string& line :
+             checked ? nexus::system::describeCheckedPlan(
+                           nexus::system::sizeCheckedPlan(layer, universe))
+                     : nexus::system::describeUncheckedPlan()) {
+            std::cout << line << "\n";
         }
     }
 
@@ -1067,10 +1075,9 @@ int commandInstallLayered(
         here.insert(component.name() + ":" + component.architecture());
     }
 
+    // Nexus's own plan: what dnf's and rpm-ostree's lists are held
+    // against. Not what the summary counts (0.2.24, below).
     std::set<std::string> expected;
-    std::uint64_t download = 0;
-    std::uint64_t onDisk = 0;
-    bool sizesKnown = true;
 
     for (const std::string& id : solution.selected) {
         for (const Component& component : universe) {
@@ -1079,11 +1086,6 @@ int commandInstallLayered(
             }
             if (here.count(component.name() + ":" + component.architecture()) == 0) {
                 expected.insert(component.name());
-                if (component.downloadSize() == 0) {
-                    sizesKnown = false;
-                }
-                download += component.downloadSize();
-                onDisk += component.installedSize();
             }
             break;
         }
@@ -1094,17 +1096,12 @@ int commandInstallLayered(
     for (const std::string& name : names) {
         std::cout << "    " << name << "\n";
     }
-    std::cout << "\n  New         " << expected.size()
-              << " package(s) in Nexus's plan, counting what they need\n";
-    if (download > 0) {
-        std::cout << "  Download    " << (sizesKnown ? "" : "at least ")
-                  << humanBytes(download) << "\n";
-    }
-    if (onDisk > 0) {
-        std::cout << "  On disk     about " << humanBytes(onDisk) << "\n";
-    }
-    std::cout << "  Restart     needed: added packages take effect the next time "
-                 "the machine starts\n";
+    // 0.2.24, the Acer (30 Nov): the New / Download / On disk lines
+    // come after the checks, from rpm-ostree's list, not from Nexus's
+    // own plan -- which said 168 packages and 141 MB where rpm-ostree
+    // layered 14 and 19.6 MB, because it counted packages the image
+    // already has.
+    std::cout << "\n";
 
     const auto check = nexus::system::checkPlanWithDnf(names, expected);
 
@@ -1159,6 +1156,17 @@ int commandInstallLayered(
             printLayerMoves(layer, "              ");
         }
     }
+
+    const bool checked = layer.agreement == nexus::system::PlanAgreement::Agrees ||
+                         layer.agreement == nexus::system::PlanAgreement::Differs;
+    for (const std::string& line :
+         checked ? nexus::system::describeCheckedPlan(
+                       nexus::system::sizeCheckedPlan(layer, universe))
+                 : nexus::system::describeUncheckedPlan()) {
+        std::cout << line << "\n";
+    }
+    std::cout << "  Restart     needed: added packages take effect the next time "
+                 "the machine starts\n";
 
     const auto decision = nexus::system::decideInstall(names, expected, check, &layer, assumeYes);
 
