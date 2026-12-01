@@ -2508,6 +2508,32 @@ not started; Preview 4 ships without them (David's decision, 30 Nov).
   already do in KWin. Then `nexus setup tiling`: reads first, changes
   nothing without `--apply`, never on by default, with an undo.
 
+**After Preview 4 (David, 1 Dec): Security & privacy, "as high as physics allows".**
+DAVIDOSDAS is privacy-first. North star: every Nexus image can be independently rebuilt and verified, its secrets live in hardware, and its core tools are tested and proven. Rules as always: report first, nothing changes without --apply, nothing on by default, every step explained, standard tools wrapped (systemd-cryptenroll, NetworkManager, tor), never home-made crypto.
+
+1. `nexus privacy` (report first, then opt-in fixes). Says in plain words what leaks and offers each fix:
+   - IP address: explain return-address vs location; opt-in per-app routing through Tor (no server needed), or the self-hosted WireGuard already planned.
+   - Wi-Fi MAC: randomised per network (NetworkManager), opt-in.
+   - DNS: encrypted DNS (DNS over TLS), opt-in.
+   - Location services and browser geolocation: off unless the person turns them on.
+   - Time zone: already nexus-timezone; name the leak.
+   Honest limits stated: Tor is slower, some sites block it, the exit relay sees non-HTTPS traffic.
+
+2. `nexus security harden` (plan shown, --apply to do it):
+   - LUKS2 unlock with TPM2 + PIN (systemd-cryptenroll), passphrase kept as backup.
+   - Or a FIDO2 key (YubiKey etc.).
+   - Stronger Argon2id cost on the passphrase keyslot.
+   - A recovery key, printed or written down, before anything else changes.
+   - Secure Boot + measured boot (TPM PCR binding) where the machine allows; say plainly that dual-booting an unsigned system (e.g. Pop!_OS) means Secure Boot off and weaker protection against boot tampering.
+   - Auto-lock and lock-on-suspend checked.
+   Honest limits stated: nothing protects an unlocked running machine or a forced unlock.
+
+3. Post-quantum check in `nexus security`: report whether SSH key exchange is post-quantum hybrid (recent OpenSSH: mlkem768x25519 / sntrup761), whether WireGuard tunnels use a preshared key (adds post-quantum resistance), and what the image signing uses; offer switches where they exist.
+
+4. Verifiability: reproducible image builds (anyone can rebuild bit-for-bit and compare digests), published with the steps to check.
+
+Order: 1 and 3 as read-only reports first (cheap, safe), then 2, then 4.
+
 **After Preview 4 (David, 27 Nov): rpm-ostree overrides for the full
 codecs.** The codecs add-on (0.2.20) adds only what layering can add.
 Two replacements work, tested in a throwaway container build of the
