@@ -2508,6 +2508,8 @@ not started; Preview 4 ships without them (David's decision, 30 Nov).
   already do in KWin. Then `nexus setup tiling`: reads first, changes
   nothing without `--apply`, never on by default, with an undo.
 
+**After Preview 4 (David, 30 Nov): rechunk the published images.** Every update downloads ~2 GB even for small changes (seen on the Acer: 91 custom layers, 2.1 GB, for 0.2.23 -> 0.2.24), and 0.2.21's removals (botocore, qemu-user-static, ~300 MB) shrink the installed system but not the download, because Fedora's base layer still carries the files. Rechunking the image (see image/README.md) should fix both. Research the current bootc/rpm-ostree rechunk tooling first, measure update size before and after, then change the publish pipeline.
+
 **After Preview 4 (David, 1 Dec): Security & privacy, "as high as physics allows".**
 DAVIDOSDAS is privacy-first. North star: every Nexus image can be independently rebuilt and verified, its secrets live in hardware, and its core tools are tested and proven. Rules as always: report first, nothing changes without --apply, nothing on by default, every step explained, standard tools wrapped (systemd-cryptenroll, NetworkManager, tor), never home-made crypto.
 
@@ -2531,6 +2533,8 @@ DAVIDOSDAS is privacy-first. North star: every Nexus image can be independently 
 3. Post-quantum check in `nexus security`: report whether SSH key exchange is post-quantum hybrid (recent OpenSSH: mlkem768x25519 / sntrup761), whether WireGuard tunnels use a preshared key (adds post-quantum resistance), and what the image signing uses; offer switches where they exist.
 
 4. Verifiability: reproducible image builds (anyone can rebuild bit-for-bit and compare digests), published with the steps to check.
+
+5. Research note: honey encryption (Juels & Ristenpart, 2014): every wrong guess decrypts to believable fake data, so an attacker cannot tell when a guess succeeded. Suited to small secrets like a future Nexus password vault, not whole disks. Research only; nothing to build until a vault exists.
 
 Order: 1 and 3 as read-only reports first (cheap, safe), then 2, then 4.
 
