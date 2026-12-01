@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.25** (patches 1–155). **881 automated tests**: 876 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.25** (patches 1–156). **881 automated tests**: 876 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,8 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 156 (no version bump): the weekly image build retries the cosign download too.** By Claude, 1 Dec. Same one retry, 30 s later, as patch 155 gave installer-iso.yml; still only when the run signs. Verified: YAML parses; check-workflow-secrets, check-shell-quoting and pin-actions (dry run) report 0 problems. Not run: the workflow itself (GitHub only).
 
 **Patch 155 (no version bump; the image does not change): the Installer ISO workflow tries again when a download fails.** By Claude, 1 Dec. The workflow's first two runs failed, neither from Nexus code.
 - **Run 1, step Tools:** security.ubuntu.com answered "503 Service
