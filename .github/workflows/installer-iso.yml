@@ -62,15 +62,40 @@ jobs:
           sudo docker image prune --all --force > /dev/null || true
           df -h /
 
+      # Patch 155, first run of this workflow (1 Dec): security.ubuntu.com
+      # answered "503 Service Unavailable" for isomd5sum and the run died.
+      # apt now retries each file 5 times, and the whole install is
+      # tried up to 3 times, a minute apart, inside the 15-minute cap.
       - name: Tools
         timeout-minutes: 15
         run: |
-          APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
-          sudo apt-get ${APT} update
-          sudo apt-get ${APT} install -y xorriso cpio isomd5sum mtools
+          APT="-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          for attempt in 1 2 3; do
+            if sudo apt-get ${APT} update &&
+               sudo apt-get ${APT} install -y xorriso cpio isomd5sum mtools; then
+              exit 0
+            fi
+            echo "apt failed (attempt ${attempt} of 3); a mirror may be down."
+            if [ "${attempt}" -lt 3 ]; then sleep 60; fi
+          done
+          exit 1
 
-      # cosign 2.x, as image/publish.sh signs with.
-      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      # cosign 2.x, as image/publish.sh signs with. Same installer commit
+      # and cosign version as weekly-image.yml.
+      # Patch 155, second run (1 Dec): downloading
+      # cosign-linux-amd64.sig for v2.4.1 failed with curl exit 22. The
+      # file exists (checked 1 Dec: HTTP 200, listed in the release's
+      # files), so it was a passing GitHub download error. One retry,
+      # 30 seconds later; if that fails too, the run stops there.
+      - id: cosign_first
+        continue-on-error: true
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        with:
+          cosign-release: "v2.4.1"
+      - if: steps.cosign_first.outcome == 'failure'
+        run: sleep 30
+      - if: steps.cosign_first.outcome == 'failure'
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
         with:
           cosign-release: "v2.4.1"
 

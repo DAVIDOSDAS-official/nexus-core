@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 30 November 2026. Paste this at the start of a new session; it is
+Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.25** (patches 1–154). **881 automated tests**: 876 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.25** (patches 1–155). **881 automated tests**: 876 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,21 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 155 (no version bump; the image does not change): the Installer ISO workflow tries again when a download fails.** By Claude, 1 Dec. The workflow's first two runs failed, neither from Nexus code.
+- **Run 1, step Tools:** security.ubuntu.com answered "503 Service
+  Unavailable" for isomd5sum. apt now retries each file 5 times (was 3),
+  and the update and install are tried up to 3 times, a minute apart.
+- **Run 2, cosign-installer:** curl exit 22 downloading
+  cosign-linux-amd64.sig for v2.4.1. Checked 1 Dec: the file exists
+  (HTTP 200, and it is listed in the v2.4.1 release's files), so the error was temporary on GitHub's side.
+  weekly-image.yml already used the same installer commit (398d4b0) and
+  cosign v2.4.1, so nothing to align. The installer step now runs a
+  second time, 30 s later, if the first fails.
+- Verified: the workflow file parses as YAML; check-workflow-secrets,
+  check-shell-quoting and pin-actions (dry run) report 0 problems.
+  Not run: the workflow itself (it runs only on GitHub). ctest not
+  rerun: no code changed.
 
 **Patch 154 (0.2.25): Firefox's window buttons, the false "Update available", old add-on parts in doctor.** By Claude, 30 Nov. From David's 0.2.24 on the Acer.
 - **Firefox had only a close button.** Cause confirmed in the built
