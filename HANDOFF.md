@@ -2508,6 +2508,52 @@ not started; Preview 4 ships without them (David's decision, 30 Nov).
   already do in KWin. Then `nexus setup tiling`: reads first, changes
   nothing without `--apply`, never on by default, with an undo.
 
+**Preview 5 (David, 3 Dec): installer encryption, the screen that asks.**
+Not for Preview 4: the paths that matter already encrypt by default.
+The kickstart's `%pre` encrypts on its own when it plans the disk (one
+empty internal disk; free space next to another system). Only when it
+leaves the choice to Installation Destination (several disks, too
+little room, MBR, no UEFI) does "Encrypt my data" start unticked.
+Researched 3 Dec in Anaconda's source at 44.30, the version Fedora 44
+ships (and 44.35, unchanged there), and osbuild/images:
+- No `anaconda.conf` option sets it, and `autopart --encrypted` in the
+  kickstart would tick it but also pre-plan the disks and ask the
+  passphrase at start: the screen would no longer ask. So level 1 and
+  level 2 are out.
+1. **The storage.glade checkbox patch (level 3).** The box's starting
+   state comes from `pyanaconda/ui/gui/spokes/storage.glade`
+   (`encryptionCheckbox`, no `active` property, so off). Anaconda looks
+   in `/usr/share/anaconda/ui/` before its own copy, and our
+   product.img is laid over the installer at boot. In
+   `image/build-installer.sh`: take `storage.glade` from that same
+   ISO's `images/install.img` (unsquashfs; needs `squashfs-tools` on
+   the Acer and in installer-iso.yml), add
+   `<property name="active">True</property>` to that one object, put
+   it in product.img as `usr/share/anaconda/ui/spokes/storage.glade`.
+   No copy kept in the repo, so it follows Fedora's Anaconda. **The
+   build fails** if the checkbox is not found exactly once or already
+   has an `active` property. A ctest test runs the patch step on a
+   sample of the 44.30 file and on broken inputs. By the source:
+   untick still works (the spoke only ever sets the box on, from a
+   request that is already encrypted); Custom and Blivet-GUI are
+   unchanged (Custom's own per-partition boxes stay off); the
+   passphrase is typed by the person after Done; the text-mode
+   installer is not covered. **Test needed** in a VM with two disks:
+   ticked on arrival; untick + Done gives no passphrase and no
+   encryption; Custom works; Reclaim space next to another system
+   encrypts only the new Nexus partitions.
+2. **`inst.pauseatsummary` once Anaconda >= 44.34 reaches Fedora 44**
+   (44.30 on 3 Dec; check with
+   `curl -s https://mdapi.fedoraproject.org/f44-updates/pkg/anaconda`).
+   Why: bootc-image-builder passes our kickstart as `inst.ks=`, so
+   Anaconda is in kickstart mode and starts the install by itself once
+   every screen is complete. Today the only thing that stops it is the
+   account screen we deliberately leave unanswered (no `user`, no
+   `rootpw`). With this option the installer always waits for "Begin
+   Installation". Add it to the boot menus the same way
+   build-installer.sh already adds `show_status=error` (all three
+   copies), not to the troubleshooting entries.
+
 **After Preview 4 (David, 30 Nov): rechunk the published images.** Every update downloads ~2 GB even for small changes (seen on the Acer: 91 custom layers, 2.1 GB, for 0.2.23 -> 0.2.24), and 0.2.21's removals (botocore, qemu-user-static, ~300 MB) shrink the installed system but not the download, because Fedora's base layer still carries the files. Rechunking the image (see image/README.md) should fix both. Research the current bootc/rpm-ostree rechunk tooling first, measure update size before and after, then change the publish pipeline.
 
 **After Preview 4 (David, 1 Dec): Security & privacy, "as high as physics allows".**
