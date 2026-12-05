@@ -57,7 +57,7 @@ Fedora ${after} is released, so Fedora ${current} stops getting
 security updates about four weeks after that. Every Nexus machine is
 on Fedora ${current}.
 
-Move now: image/README.md, "Fedora bump order". Change ARG
+Move now: image/README.md, "Moving to a new Fedora". Change ARG
 FEDORA_VERSION in image/Containerfile, build --target base, run
 ./image/generate-lists.sh, read the diff, build, test on the VM and the
 Asus, publish.
@@ -68,7 +68,7 @@ elif released "${next}" && exists "${next}"; then
 Fedora ${next} is released and its bootc image exists. Nothing is
 broken: the weekly image keeps Fedora ${current} updated, and Fedora
 ${current} is supported until about four weeks after Fedora ${after}.
-Plan the move with image/README.md, "Fedora bump order".
+Plan the move with image/README.md, "Moving to a new Fedora".
 BODY
 )"
 else

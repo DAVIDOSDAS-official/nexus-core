@@ -91,12 +91,34 @@ else
     echo "    (no NetworkManager in this image)"
 fi
 
+# 0.2.26, the Fedora 45 move: the .repo files are in
+# /usr/share/dnf5/repos.d there, and /etc/yum.repos.d is empty. The
+# old `grep -ls ... /etc/yum.repos.d/*.repo` then exits 2 and this
+# check passed without reading a single file -- and grep exits 2 even
+# when another glob in the same call did find countme=1. So: every
+# folder dnf5 reads, one file at a time, and an empty folder skipped.
+# Written out here rather than calling the image's own countme-off
+# script, so the check does not trust the code it is checking.
+countme_on=""
+repo_files=0
+for file in /etc/yum.repos.d/*.repo /etc/distro.repos.d/*.repo \
+            /usr/share/dnf5/repos.d/*.repo; do
+    [ -f "${file}" ] || continue
+    repo_files=$((repo_files + 1))
+    if grep -q '^[[:space:]]*countme[[:space:]]*=[[:space:]]*1[[:space:]]*$' "${file}"; then
+        countme_on="${countme_on} ${file}"
+    fi
+done
+
 if [ "$(systemctl is-enabled rpm-ostree-countme.timer 2>/dev/null)" != masked ]; then
     problems=$((problems + 1))
     echo "PROBLEM: rpm-ostree-countme.timer is not masked"
-elif grep -ls '^countme=1' /etc/yum.repos.d/*.repo; then
+elif [ "${repo_files}" -eq 0 ]; then
     problems=$((problems + 1))
-    echo "PROBLEM: Count Me is still on in the files above"
+    echo "PROBLEM: no .repo files found in any repository folder"
+elif [ -n "${countme_on}" ]; then
+    problems=$((problems + 1))
+    echo "PROBLEM: Count Me is still on in:${countme_on}"
 else
     # What dnf5 itself will use, overrides included. Only a clear
     # "countme = 1" fails the check: output this script cannot read is

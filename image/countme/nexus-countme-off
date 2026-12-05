@@ -1,0 +1,90 @@
+#!/bin/sh
+#
+# Turn Fedora's Count Me off in every repository file, and fail if it
+# is still on anywhere. Run by image/Containerfile (os stage) and by
+# tests/countme-check.sh against fake layouts.
+#
+#     nexus-countme-off [--check] [ROOT]
+#
+# ROOT is the system's root folder (default /). --check changes
+# nothing and only reports.
+#
+# 0.2.26, the Fedora 45 move (HANDOFF, "Next"): Fedora 45 moved its
+# .repo files from /etc/yum.repos.d (now empty) to
+# /usr/share/dnf5/repos.d. The old step, `sed -i ...
+# /etc/yum.repos.d/*.repo`, then fails the build with "can't read".
+# And its check, `if grep -l '^countme=1' ...`, would have passed with
+# Count Me still on: grep exits 2 when one of its globs matched
+# nothing, even if it found a match elsewhere, so `if` read the error
+# as "not found" (checked in a fedora:45 container, 5 Dec 2026). So
+# here the file list is built first and each file is checked on its
+# own, and a folder with no .repo files is simply skipped.
+#
+# Both folders, because dnf5 reads both (reposdir = /etc/yum.repos.d,
+# /etc/distro.repos.d, /usr/share/dnf5/repos.d), and so does
+# rpm-ostree; a person or a later package can still put files in
+# /etc. dnf5 accepts spaces around "=", so "countme = 1" counts too.
+
+set -eu
+
+check_only=0
+if [ "${1:-}" = "--check" ]; then
+    check_only=1
+    shift
+fi
+ROOT="${1:-}"
+ROOT="${ROOT%/}"
+
+DIRS="etc/yum.repos.d etc/distro.repos.d usr/share/dnf5/repos.d"
+ON='^[[:space:]]*countme[[:space:]]*=[[:space:]]*1[[:space:]]*$'
+
+files=""
+for dir in ${DIRS}; do
+    for file in "${ROOT}/${dir}"/*.repo; do
+        [ -f "${file}" ] || continue    # an empty folder: the glob stays as written
+        files="${files}
+${file}"
+    done
+done
+
+# No files at all is a failure, not a pass: a check that read nothing
+# is the bug this script replaces.
+if [ -z "${files}" ]; then
+    echo "No .repo files in ${ROOT:-}/{$(echo ${DIRS} | sed 's/ /,/g')}" >&2
+    exit 1
+fi
+
+# Not a pipe: a sed that fails inside `... | while` would fail only the
+# subshell, and the message would be all that is left of it.
+if [ "${check_only}" -eq 0 ]; then
+    while IFS= read -r file; do
+        [ -n "${file}" ] || continue
+        sed -i -e "s/${ON}/countme=0/" "${file}"
+    done <<FILES
+${files}
+FILES
+fi
+
+still_on=""
+while IFS= read -r file; do
+    [ -n "${file}" ] || continue
+    # grep's own exit code, read one file at a time: 0 found, 1 not
+    # found, anything else is an error and counts as a failure too.
+    status=0
+    grep -q -e "${ON}" "${file}" || status=$?
+    case "${status}" in
+        0) still_on="${still_on} ${file}" ;;
+        1) ;;
+        *) echo "Could not read ${file}" >&2; exit 1 ;;
+    esac
+done <<FILES
+${files}
+FILES
+
+if [ -n "${still_on}" ]; then
+    echo "Count Me is still on in:${still_on}" >&2
+    exit 1
+fi
+
+count="$(echo "${files}" | grep -c . || true)"
+echo "Count Me: off (${count} repository files checked)"

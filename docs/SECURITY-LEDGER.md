@@ -1,7 +1,7 @@
 # Nexus-CORE security ledger
 
 Every finding from every review, and what became of it. Last updated:
-0.2.11, 25 November 2026.
+0.2.11, 25 November 2026 (section 13 added on branch f45, 5 Dec).
 
 **The rule:** an item leaves "open" only with evidence: a test that
 fails if the fix is undone, a later review that re-ran the attack, or a
@@ -250,3 +250,14 @@ linked against `libnexus_system.a`.
 | S-2 | `--domain` website never started | **Closed in code** 0.2.7 | Open item 20. |
 | S-3, S-4 | Copy-command from catalogue text; screenshots from any host | **Closed** 0.2.9 | Open item 20. |
 | S-5 | Build job can retag to an earlier signed digest | **Open** | Open item 20. |
+
+## 13. The Fedora 45 move (branch `f45`, 5 Dec 2026)
+
+Found while building on Fedora 45; not from a review. Fedora 45 moved
+two configuration files from `/etc` to `/usr/share`.
+
+| # | Finding | Status | Evidence or reason |
+|---|---|---|---|
+| F45-1 | The signing rule could not be merged: `image/signing/merge-policy.py` opened `/etc/containers/policy.json`, which Fedora 45 (containers-common 0.70) no longer ships; its policy is `/usr/share/containers/policy.json`, default accept-anything. The build stopped (fails closed): no image was made without the rule | **Closed in code**, **Test needed** | merge-policy starts from `/etc` when it exists, else Fedora's `/usr/share` copy, and always writes `/etc/containers/policy.json`, which containers/image reads first and Nexus's `rebase`, `doctor` and `update` read. Test `SigningPolicyMergedOnBothLayouts` (fails on the old script). In a fedora-bootc:45 container with skopeo: an `/etc` reject-all policy refuses (read first); the merged policy plus `/etc/containers/registries.d/nexus-core.yaml` accepts `nexus-core:kde-0.2.25`, and refuses `nexus-core-testing:unsigned-test` ("A signature was required, but no signature exists"). **Not tested:** rpm-ostree/bootc on a booted F45 Nexus (same library, through containers-image-proxy). |
+| F45-2 | Count Me (privacy): Fedora 45's `.repo` files are in `/usr/share/dnf5/repos.d`; the old step only edited `/etc/yum.repos.d` and failed the build there. Its check, and `image/check-add-ons.sh`'s, used `grep -l ... /etc/yum.repos.d/*.repo`: grep exits 2 when a glob matches nothing, even if it found countme=1 elsewhere, so the check passed having read nothing | **Closed in code**, **Test needed** | `image/countme/nexus-countme-off` covers every folder dnf5 reads, checks file by file, fails if Count Me survives, if a file cannot be read, or if there are no .repo files. check-add-ons.sh likewise. Test `CountMeOffBothRepoFolders` (runs the old step and shows the break). The F45 build log says "Count Me: off (5 repository files checked)". **Not tested:** a booted F45 machine sending nothing (the timer stays masked). |
+| F45-3 | rpm on Fedora 45 enforces package signatures (`%_pkgverify_level all`) | **Test needed** | Not a Nexus bug: stricter is better. Nexus never runs `rpm -i` or `--nosignature`. dnf with RPM Fusion works (key imported from the release package). `rpm-ostree install` of RPM Fusion add-ons on a booted F45 machine is untested. |

@@ -1,6 +1,6 @@
 # Nexus-CORE — where things stand (2 October 2026)
 
-Nexus-CORE is a Fedora 44 bootc image plus the Nexus C++ tool (`nexus`).
+Nexus-CORE is a Fedora 45 bootc image plus the Nexus C++ tool (`nexus`).
 Current version: **0.1.28** (patches 1–48). 525 tests pass.
 
 ## Released

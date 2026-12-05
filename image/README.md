@@ -139,7 +139,7 @@ image contains change independently:
 | What changed | Build | What gets uploaded, and downloaded by every machine |
 |---|---|---|
 | Nexus: code, profiles, version | the usual `podman build ...` | a few small layers |
-| Fedora: security and bug fixes | `podman pull quay.io/fedora/fedora-bootc:44` first, then the usual build plus `--build-arg REFRESH="$(date +%Y%m%d)"` | the whole package layer, gigabytes |
+| Fedora: security and bug fixes | `podman pull quay.io/fedora/fedora-bootc:45` first, then the usual build plus `--build-arg REFRESH="$(date +%Y%m%d)"` | the whole package layer, gigabytes |
 
 Measured on 23 September with a stub Fedora: changing only the version
 number used to rebuild the 500-package desktop install; now it
@@ -252,7 +252,7 @@ that is exactly the failure mode this project keeps running into.
 Check them before believing the build:
 
 ```
-podman run --rm quay.io/fedora/fedora-bootc:42 \
+podman run --rm quay.io/fedora/fedora-bootc:45 \
     dnf --setopt=install_weak_deps=False list steam gamescope mangohud
 ```
 

@@ -7,7 +7,11 @@
 
 set -uo pipefail
 
-IMAGE="${IMAGE:-quay.io/fedora/fedora-bootc:42}"
+# The Fedora the Containerfile builds on, not a number written here:
+# this said 42 until the Fedora 45 move (0.2.26), two releases late.
+FEDORA="$(sed -n 's/^ARG FEDORA_VERSION=//p' \
+    "$(dirname "$0")/Containerfile" | head -n 1)"
+IMAGE="${IMAGE:-quay.io/fedora/fedora-bootc:${FEDORA}}"
 
 # -i matters: without it podman does not attach stdin and the
 # heredoc below is silently discarded, which looks exactly like a

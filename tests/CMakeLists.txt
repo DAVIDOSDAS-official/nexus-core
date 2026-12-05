@@ -117,6 +117,18 @@ add_test(NAME SetupSummaryFromCheckedPlan
 add_test(NAME Prompt
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/prompt-check.sh ${PROJECT_SOURCE_DIR}/image/prompt/nexus-prompt.sh)
 
+# Count Me is off in every repository folder, on Fedora 44 and Fedora
+# 45 layouts, and the build fails if it survives (0.2.26, the Fedora 45
+# move: the .repo files left /etc/yum.repos.d).
+add_test(NAME CountMeOffBothRepoFolders
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/countme-check.sh ${PROJECT_SOURCE_DIR})
+
+# The Nexus signing rule is merged into Fedora's container policy on
+# Fedora 44 (/etc) and Fedora 45 (/usr/share) layouts and written to
+# /etc/containers/policy.json (0.2.26, the Fedora 45 move).
+add_test(NAME SigningPolicyMergedOnBothLayouts
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/merge-policy-check.sh ${PROJECT_SOURCE_DIR})
+
 # nexus doctor names a network card with no driver and the firmware
 # file the kernel asked for (0.2.14, the Acer).
 add_test(NAME DoctorNetworkCard

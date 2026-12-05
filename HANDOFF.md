@@ -2491,6 +2491,119 @@ disk-password keymap fix (0.1.34 ISO, 5 Oct).
 
 ## Next
 
+**Fedora 45, Phase A (branch `f45`, 5 Dec, committed locally in two
+commits, not pushed, version NOT bumped: still 0.2.25).** `f45` was
+fast-forwarded to main's 478ae70 (README, Preview 4) first, so it
+carries that commit; README.md's "Fedora 44" line is "Fedora 45" on
+`f45` only. Items 1-5 of the proposal
+below, plus three problems the F45 build found that the research did
+not. Nothing was published; no tag anywhere was touched.
+
+*Changed:*
+- `image/Containerfile`: `ARG FEDORA_VERSION=45`. Count Me moved into
+  `image/countme/nexus-countme-off` (installed as
+  /usr/libexec/nexus/countme-off): every folder dnf5 reads
+  (/etc/yum.repos.d, /etc/distro.repos.d, /usr/share/dnf5/repos.d),
+  file by file, an empty folder skipped; fails if Count Me survives,
+  if a file cannot be read, or if there are no .repo files at all.
+- `image/check-add-ons.sh`: the same three folders, file by file.
+  Found on the way: its old `grep -ls ... /etc/yum.repos.d/*.repo`
+  exits 2 on an empty glob even when another file has countme=1, so
+  the check passed having read nothing (checked in fedora:45).
+- **Not in the proposal: `image/signing/merge-policy.py`.** Fedora 45
+  has no /etc/containers/policy.json (containers-common 0.70 ships
+  /usr/share/containers/policy.json, default accept-anything); both
+  builds stopped there with FileNotFoundError (failed closed). It now
+  starts from /etc if present, else /usr/share, and always writes
+  /etc/containers/policy.json, which containers/image reads first and
+  Nexus's rebase/doctor/update read. Ledger section 13, F45-1.
+- **Not in the proposal: rpm epoch rule (`system/src/rpm_version.cpp`).**
+  check-add-ons failed the `development` add-on on F45: "nothing
+  available provides cmake". F45's cmake-data needs
+  `emacs-filesystem >= 31.1` and F45 has `1:30.2`; rpm and dnf say
+  yes (epoch 1 beats an unnamed epoch, which is 0), Nexus dropped the
+  provided epoch and said no. Measured with rpm 6.1 and dnf5 on F45
+  using test packages (provider 2:1.0: `>= 1.1` met, `>= 0.9` met,
+  `= 1.0` not, `< 1.1` not). `compareRpmConstraint` now counts the
+  provided epoch. This is older than F45: it changes answers on F44
+  too, wherever a constraint names no epoch and the provider has one.
+  **pacman deliberately unchanged** (`pacman_source.cpp` keeps the old
+  rule): pacman's own behaviour was not measured; it is probably the
+  same mistake. Open item.
+- Lists regenerated: same packages for minimal, kde and showcase, 0
+  UNRESOLVED; the only diff is minimal.rpm.list losing a hand-written
+  "checked against Fedora 44" comment.
+- Docs re-checked and changed: README.md, CLAUDE.md, nexus-status.md
+  (Fedora 45), image/README.md (`fedora-bootc:45`, both examples run
+  on 45), image/verify-packages.sh (reads the version from the
+  Containerfile instead of 42), fedora-version-check.sh (section name).
+  Left as they are: comments recording what was checked on 44.
+  verify-packages.sh on 45 reports `plasma-workspace-wayland` and
+  `nikto` missing: missing on 44 too; its hand-kept list is stale.
+- Tests: `CountMeOffBothRepoFolders` (runs the old step: works on an
+  F44 layout, fails on F45; shows the old check's silent pass),
+  `SigningPolicyMergedOnBothLayouts` (fails on the old script),
+  `RpmVersionTest.AMissingEpochInAConstraintIsEpochZero`;
+  `ConstraintIsComparedAtItsOwnPrecision` changed for the epoch rule.
+- docs/SECURITY-LEDGER.md: section 13 (F45-1..3).
+
+*Verified (5 Dec, Pop!_OS + podman):*
+- ctest normal, before the epoch fix: 882, 0 failed, 5 skipped
+  (nexus-test-logs/ctest-0.2.25-f45-20261205-114443.log); sanitizer
+  build, same code: 882, 0 failed, 5 skipped
+  (ctest-san-0.2.25-f45-20261205-115027.log).
+- ctest normal, final code: **884, 0 failed, 5 skipped**
+  (ctest-0.2.25-f45b-20261205-142039.log). The two rpm-agreement
+  tests skipped here (no rpm) passed in a fedora:45 container, with
+  all RpmVersionTest (17/17).
+- Base stage on fedora-bootc:45: "Count Me: off (5 repository files
+  checked)" (f45-build-base-20261205-114437.log).
+- Both editions built on F45 (`localhost/nexus-os:f45-kde`,
+  `f45-minimal`): "Redistribution: Fedora packages only", splash in
+  the initramfs for 7.3.6-300.fc45, "Signing: ghcr.io/davidosdas-official
+  requires the Nexus key" from /usr/share/containers/policy.json.
+- check-add-ons, final code, images rebuilt one at a time:
+  **f45-kde: all 8 add-ons can be installed; f45-minimal: all 7**
+  (minimal offers no gaming, by design), exit 0, Firefox/NetworkManager
+  privacy ok, "Count Me off (dnf: countme = 0)"
+  (f45-check-add-ons-kde-20261205-144354.log,
+  f45-check-add-ons-minimal-20261205-145805.log). Before the epoch fix
+  development failed on both (cmake).
+- Signing on F45 (skopeo in fedora-bootc:45): /etc policy read first;
+  merged policy + /etc/containers/registries.d/nexus-core.yaml accepts
+  nexus-core:kde-0.2.25, refuses nexus-core-testing:unsigned-test.
+- Sanitizer build, final code: **884, 0 failed, 5 skipped**
+  (ctest-san-0.2.25-f45-final-20261205-150101.log).
+- The signature policy in the F45 image (and in 0.2.24 on F44):
+  default reject, `oci-archive`/`oci`/`containers-storage` accept
+  anything, only `docker` under ghcr.io/davidosdas-official needs the
+  key. The F45 image's skopeo copies an unsigned oci-archive under it.
+
+*Not verified:*
+- Anything on a booted F45 machine: install, upgrade from 0.2.25,
+  rpm-ostree layering of RPM Fusion add-ons, rpm-ostree/bootc reading
+  the merged policy (same library as skopeo, through
+  containers-image-proxy), Count Me silent on the network.
+- The ISO. pacman's epoch rule.
+
+*Publishing an F45 test build without moving :kde or :minimal (found,
+not run):* machines follow `ghcr.io/davidosdas-official/nexus-core`
+(the repository variable IMAGE_NAME is `nexus-core`; the
+`nexus-core-testing` package is old, 0.1.x). **Do not dispatch
+weekly-image.yml on `f45`:** its build job pushes to
+`nexus-core:kde-unsigned`/`minimal-unsigned` (the real staging tags),
+and its sign job cannot run there anyway (the `release` environment
+deploys from `main` only). The way that touches no edition tag:
+`STAGE=1 PROFILE=f45-kde ./image/publish.sh` pushes
+`localhost/nexus-os:f45-kde` to `nexus-core:f45-kde-unsigned`; then
+`image/promote.sh` with `PROFILE=f45-kde` and that digest signs it and
+moves only `f45-kde` and `f45-kde-<version>` (it needs the cosign key
+on the machine that runs it). A VM on 0.2.25 then takes it with
+`sudo nexus rebase sha256:<digest> --apply` and comes back with
+`sudo nexus rebase latest --apply`. Machines check signatures for the
+whole of ghcr.io/davidosdas-official, so an unsigned test build would
+be refused.
+
 **PROPOSAL, not started: move from Fedora 44 to Fedora 45 (researched
 5 Dec, no code changed).** Fedora 45 is released (Bodhi: "current",
 end of life 8 Dec 2027). Fedora 44 ends 2 Jun 2027, so there is time.
