@@ -270,8 +270,9 @@ TEST(RpmVersionTest, ConstraintIsComparedAtItsOwnPrecision) {
     EXPECT_EQ(
         compareRpmConstraint("6.10.2-1.fc42", "6.10.2-1.fc42"), 0);
 
-    // No epoch named, so any epoch matches.
-    EXPECT_EQ(compareRpmConstraint("2:1.0-1", "1.0"), 0);
+    // No epoch named means epoch 0; the provided epoch still counts
+    // (0.2.26, see AMissingEpochInAConstraintIsEpochZero).
+    EXPECT_GT(compareRpmConstraint("2:1.0-1", "1.0"), 0);
 
     // A named epoch is still compared.
     EXPECT_GT(compareRpmConstraint("2:1.0-1", "1:1.0"), 0);
@@ -279,4 +280,29 @@ TEST(RpmVersionTest, ConstraintIsComparedAtItsOwnPrecision) {
     // And the version itself still decides.
     EXPECT_LT(compareRpmConstraint("6.10.1-1.fc42", "6.10.2"), 0);
     EXPECT_GT(compareRpmConstraint("6.10.3-1.fc42", "6.10.2"), 0);
+}
+
+// 0.2.26, the Fedora 45 move: cmake-data requires
+// "emacs-filesystem >= 31.1" and Fedora 45 has emacs-filesystem
+// 1:30.2-3.fc45. rpm and dnf install it; Nexus said nothing provided
+// cmake, because it dropped the provided epoch when the constraint had
+// none. Every case below was measured with rpm 6.1 (`rpm -U --test`)
+// and dnf5 against a package with Epoch 2, Version 1.0, on Fedora 45,
+// 5 Dec 2026.
+TEST(RpmVersionTest, AMissingEpochInAConstraintIsEpochZero) {
+    using nexus::system::compareRpmConstraint;
+
+    // The case that broke `nexus setup development`.
+    EXPECT_GE(compareRpmConstraint("1:30.2-3.fc45", "31.1"), 0);
+
+    // provider 2:1.0
+    EXPECT_GE(compareRpmConstraint("2:1.0-1", "1.1"), 0);   // ">= 1.1"  met
+    EXPECT_GE(compareRpmConstraint("2:1.0-1", "0.9"), 0);   // ">= 0.9"  met
+    EXPECT_NE(compareRpmConstraint("2:1.0-1", "1.0"), 0);   // "= 1.0"   not met
+    EXPECT_FALSE(compareRpmConstraint("2:1.0-1", "1.1") < 0);  // "< 1.1" not met
+    EXPECT_EQ(compareRpmConstraint("2:1.0-1", "2:1.0"), 0); // "= 2:1.0" met
+    EXPECT_LT(compareRpmConstraint("2:1.0-1", "3:0.1"), 0); // ">= 3:0.1" not met
+
+    // No epoch on either side: unchanged.
+    EXPECT_EQ(compareRpmConstraint("6.10.2-1.fc42", "6.10.2"), 0);
 }
