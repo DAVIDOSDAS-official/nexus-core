@@ -40,27 +40,28 @@ Screenshots: put PNGs in docs/screenshots/ and remove this comment.
 
 | Edition | Desktop | For | Download |
 |---|---|---|---|
-| **KDE Plasma** | KDE Plasma | the full desktop, gaming included; 4 GB RAM or more | [Preview 3 ISO](https://archive.org/details/nexus-core-preview3) |
-| **Minimal** | LXQt | older computers, from 2 GB RAM | [Preview 3 ISO](https://archive.org/details/nexus-core-minimal-preview3) |
+| **KDE Plasma** | KDE Plasma | the full desktop with everyday apps, gaming included; 4 GB RAM or more | [Preview 4 ISO](https://archive.org/details/nexus-core-preview4) (4.0 GB) |
+| **Minimal** | LXQt | older computers, from 2 GB RAM | [Preview 4 ISO](https://archive.org/details/nexus-core-minimal-preview4) (3.3 GB) |
 
 Checksums are on the [release page](https://github.com/DAVIDOSDAS-official/nexus-core/releases/latest)
 and the website. Check the file before writing it to a USB stick:
 
 ```
-sha256sum nexus-core-preview3.iso
+sha256sum nexus-core-kde-0.2.25.iso
 ```
 
-A checksum proves the download is intact, not who built it. From the
-next preview on, ISOs are built on GitHub by `.github/workflows/installer-iso.yml`,
-and GitHub keeps a signed record that the file came from this
-repository's workflow at a given commit. Check any copy, wherever you
-got it, with the GitHub CLI:
+A checksum proves the download is intact, not who built it. The ISOs
+are built on GitHub by `.github/workflows/installer-iso.yml`, and
+GitHub keeps a signed record that the file came from this repository's
+workflow at a given commit. Check any copy, wherever you got it, with
+the GitHub CLI:
 
 ```
-gh attestation verify nexus-core-kde-<version>.iso --repo DAVIDOSDAS-official/nexus-core
+gh attestation verify nexus-core-kde-0.2.25.iso --repo DAVIDOSDAS-official/nexus-core
 ```
 
-Preview 3 was built on the maintainer's laptop and has no such record.
+Preview 3 and earlier were built on the maintainer's laptop and have
+no such record.
 
 Needs a 64-bit PC with UEFI. Secure Boot can stay on.
 
@@ -72,9 +73,15 @@ before touching anything. Dual boot with Windows is not supported.
 
 ## What you get
 
-- **It asks what the machine is for.** At first start you pick add-ons
-  (media, gaming, development, school, cybersecurity, VPN). Nexus shows what
-  each would add on *your* hardware and installs nothing until you agree.
+- **It asks what the machine is for.** One question at first start:
+  pick add-ons (media, gaming, development, school, cybersecurity, VPN).
+  Nexus shows what each would add on *your* hardware and installs
+  nothing until you agree. Change your mind later with `nexus setup`.
+- **Everyday apps included** in the KDE edition, so a new machine is
+  usable on day one.
+- **Codecs when you ask for them.** Video and audio codecs are never in
+  the download; `nexus setup codecs` fetches them from RPM Fusion on
+  your own machine.
 - **Nexus Shop.** Flathub, Fedora and RPM Fusion side by side, with
   what Nexus suggests and why: who packaged the app, whether it needs a
   restart, whether it is open source. Before every install, a "What
@@ -88,7 +95,9 @@ before touching anything. Dual boot with Windows is not supported.
   one, once. Each one starts through its own signed loader, so Secure
   Boot stays on. USB sticks, SD cards and other disks that can be taken
   out are not looked at unless you name one (`--disk /dev/sda`).
-- **Encrypted by default**, with signed images: an installed machine
+- **Encrypted by default** (LUKS2; on a few disk layouts the installer
+  box can show unticked, see the [known limits](https://nexus-core-davidosdas.netlify.app/#limits)),
+  with signed images: an installed machine
   refuses an update that Nexus-CORE did not sign, and one that is older
   than the build it runs (an old build's signature stays good; going
   back is something you do on purpose, with `nexus rollback`).
@@ -203,7 +212,7 @@ mostly): much of the code and text was written with it, and the
 working notes in HANDOFF.md are kept for that. What keeps that honest
 is checking, not trust:
 
-- about 660 automated tests run on every build and every weekly image;
+- about 880 automated tests run on every build and every weekly image;
 - outside reviews of the whole source -- each finding and its fix is
   in HANDOFF.md, named as such; one ran the tests under AddressSanitizer
   and UndefinedBehaviorSanitizer and fuzzed every parser that reads
@@ -245,7 +254,7 @@ ctest --test-dir build
 
 Needs a C++20 compiler and CMake 3.20, Qt 6 for the Shop, and
 GoogleTest for the tests (`-DNEXUS_BUILD_TESTS=OFF` to skip).
-About 760 automated tests (`ctest --test-dir build`). Among them: every
+About 880 automated tests (`ctest --test-dir build`). Among them: every
 command that can change the system is run without `--apply` and must
 change nothing -- with `strace` installed that means every program it
 starts and every file it writes, anywhere; without it the test does a
