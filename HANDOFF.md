@@ -2491,6 +2491,137 @@ disk-password keymap fix (0.1.34 ISO, 5 Oct).
 
 ## Next
 
+**PROPOSAL, not started: move from Fedora 44 to Fedora 45 (researched
+5 Dec, no code changed).** Fedora 45 is released (Bodhi: "current",
+end of life 8 Dec 2027). Fedora 44 ends 2 Jun 2027, so there is time.
+The move is not urgent, but it is not a one-line bump either.
+
+*What was found (all checked on 5 Dec unless marked):*
+- `quay.io/fedora/fedora-bootc:45` exists. Index digest
+  `sha256:a3f8ccb823b77c6cb2516e0b4c8d10257422d3a622745213ba6b06b19d2dabeb`,
+  amd64 manifest `sha256:8917ecef1e1158ecdf2fc94c5eef278afe0fb4efdb572d6cde46cd08bbddd493`,
+  version 45.20261205.0, kernel 7.3.6-300.fc45. The tag moves daily,
+  so these digests are a snapshot.
+- Inside it: rpm 6.1.0, rpm-ostree 2026.3, bootc 1.17.1, dnf5 5.4.9,
+  openssl-libs 4.0.3, Python 3.15, Anaconda 45.30 (in the repos).
+- **The build breaks on F45, loudly.** Fedora's `.repo` files moved
+  from `/etc/yum.repos.d/` (now empty) to `/usr/share/dnf5/repos.d/`,
+  and so did RPM Fusion's. The Count Me step in the Containerfile runs
+  `sed -i ... /etc/yum.repos.d/*.repo` under `set -eu`; run as is in
+  fedora-bootc:45 it says "can't read" and exits 2. `fedora.repo`,
+  `fedora-updates.repo` and `fedora-updates-testing.repo` there carry
+  `countme=1`. The dnf5 override (`[*] countme=0`) still applies to
+  dnf5, and rpm-ostree's binary names all three directories. The timer
+  stays masked. image/check-add-ons.sh greps the same old path and
+  would pass with nothing to look at.
+- **Signatures: enforcing.** rpm's `%_pkgverify_level` is `all` (F44:
+  `digest`). In a fedora:45 container a plain `rpm -i` of a RPM Fusion
+  package whose key was not imported fails with "does not verify:
+  NOKEY", exit 1 (`_pkgverify_level digest` lets it through, exit 0).
+  What still works: `dnf install` of the two rpmfusion-*-release RPMs
+  by URL (the same lines as the Containerfile), and a following
+  `dnf install` from RPM Fusion, which imports its key from
+  `/usr/share/pki/rpm-gpg/` and installs. The codecs profile's packages
+  (libavcodec-freeworld, gstreamer1-plugins-bad-freeworld/ugly,
+  mesa-va-drivers-freeworld, intel-media-driver) all resolve on F45.
+  Nexus has no raw `rpm -i`/`-U` and no `--nosignature` anywhere.
+  **Not checked:** `rpm-ostree install` (the codecs, Steam and gaming
+  add-ons on an installed machine) and `rpm-ostree override remove
+  ... --install` under the new default. That needs a booted F45 image.
+- **OpenSSL 4.0: no direct effect.** Nothing in system/, cli/, core/,
+  gui/ or hardware/ links or calls openssl (no find_package, no
+  `"openssl"` argv). `build/cli/nexus` links only libstdc++/libm/libgcc
+  /libc. The Shop uses Qt6 Gui/Qml/Quick only. Indirect: Nexus runs
+  curl, rpm-ostree, bootc, cryptsetup and ssh, which link
+  libssl/libcrypto.so.4 in F45. That is Fedora's own build, so it is
+  fine as long as Fedora's packages work. Third-party binaries built
+  against OpenSSL 3 need Fedora's `openssl3-libs` compat package (not
+  in the bootc image). Not checked: what the Shop's Flatpaks or
+  RPM Fusion's Steam bring.
+- **Anaconda (installer).** F44 is still at 44.30-2 (f44-updates), so
+  the "wait for >= 44.34" item never landed on F44. F45 ships 45.30:
+  `inst.pauseatsummary` is there (anaconda_options.txt; the GUI hub
+  stops auto-continuing when it is set). So item 2 of the Preview 5
+  installer plan becomes possible on F45. `storage.glade`: still
+  exactly one `encryptionCheckbox` with no `active` property, and that
+  object is byte-identical between 44.30 and 45.30 (fonts and
+  scrolling changed elsewhere in the file). So the patch plan in item
+  1 still applies unchanged.
+  **Not checked:** the ISO itself. The pinned bootc-image-builder
+  digest in build-installer.sh has not been tried with an F45 image.
+
+*Files to change (proposal):*
+1. `image/Containerfile`: `ARG FEDORA_VERSION=45`. Make the Count Me
+   step cover `/etc/yum.repos.d` and `/usr/share/dnf5/repos.d`, with no
+   failure on an empty glob, and fail if `countme=1` survives in
+   either. Update the comments that say "Fedora 44" where they state
+   something checked (lines ~58, 291, 304, 339, 374) only after
+   re-checking each on 45.
+2. `image/check-add-ons.sh`: the same two directories in the Count Me
+   check.
+3. `image/generated/*.list`: regenerate with `./image/generate-lists.sh`
+   against the F45 base and read the diff (image/README.md, "Moving to
+   a new Fedora").
+4. `image/build-installer.sh`: the `images/efiboot.img` comment says
+   Fedora 44's ISO. Re-check the ISO layout and the builder digest on
+   45. Separately, add `inst.pauseatsummary` (Preview 5 item 2).
+5. Docs: README.md, CLAUDE.md, nexus-status.md say "Fedora 44".
+   image/README.md and image/verify-packages.sh still say
+   `fedora-bootc:42`. fedora-version-check.sh points at a section
+   called "Fedora bump order"; the README calls it "Moving to a new
+   Fedora".
+6. No change needed: CI workflows read FEDORA_VERSION from the
+   Containerfile (weekly-image.yml), installer-iso.yml has no version,
+   image/pins uses `@FEDORA@`, and dev.cpp/`nexus dev` follow
+   os-release (dev_test already covers 45). The `fc44` strings in
+   tests are sample parser input and stay as they are. No kickstart or
+   profile names a Fedora version.
+7. CMakeLists.txt version bump, a HANDOFF entry, and a
+   SECURITY-LEDGER line for the enforcing signature default.
+
+*Risks:*
+- rpm-ostree layering of RPM Fusion add-ons failing on signature or
+  key import on installed machines (not tested; the biggest unknown).
+- Existing machines: their F44-era `.repo` files in `/etc/yum.repos.d`
+  meet F45's files in `/usr/share/dnf5/repos.d`. An unchanged file
+  should be dropped by the /etc merge; one the person edited stays and
+  may duplicate a repo id. Untested.
+- Layered packages (codecs, Steam) must re-resolve against F45 repos
+  during the upgrade. If one has no F45 build, the update fails (the
+  machine keeps booting F44, but stops updating).
+- Machines follow the edition's tag, so publishing an F45 `:kde` image
+  moves every machine on its next `nexus update`. Publish to a test tag
+  first.
+- Package renames between 44 and 45 show only in the generated-list
+  diff; the image boots without them.
+- The installer: Python 3.15, new Anaconda, and a builder pinned
+  before F45.
+
+*Test a fresh install (VM first, then the Asus):* build the F45 image
+under a test tag; `./image/check-add-ons.sh`; build the ISO; install
+on one empty disk (encrypted by `%pre`) and on two disks (checkbox
+path); then `systemctl --failed` (expect 0), `nexus doctor`,
+`cat /etc/os-release` (VERSION_ID=45), and `nexus setup codecs` with
+and without `--apply`. Then reboot and play an H.264 file. Also
+`nexus setup gaming --apply` and start Steam once, and `rpm -Va
+--nofiles` for signature trouble.
+
+*Test upgrading a 0.2.25 (F44) install:* on a VM installed from the
+Preview 4 ISO, with codecs and gaming layered first: push the F45 build
+to the same ghcr repository under a test tag (not `:kde`), then
+`sudo nexus rebase sha256:<its digest> --apply` (the only way `nexus
+rebase` takes one exact build; it accepts kde, minimal, sha256:,
+latest or signed, not a tag), then reboot. Check
+`rpm-ostree status` (F45, layered packages kept), `ls /etc/yum.repos.d
+/usr/share/dnf5/repos.d`, `dnf5 repolist` (no duplicate ids),
+`countme` still 0 (`dnf5 --dump-repo-config '*' | grep countme`),
+`systemctl --failed`, `nexus doctor`. Then roll back with `sudo nexus
+rollback --apply` and confirm F44 boots, and roll forward again. Finish
+with `sudo nexus rebase latest --apply` so the VM follows its edition
+again. Only
+after the VM: the Asus. **Test needed** on all of it: nothing above has
+run on a booted F45 Nexus.
+
 **Preview 5 headline (David, 30 Nov): the first-boot welcome, then
 opt-in tiling.** Both were items 4 and 5 of the Preview 4 task and were
 not started; Preview 4 ships without them (David's decision, 30 Nov).
