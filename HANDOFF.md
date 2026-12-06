@@ -73,7 +73,14 @@ Fedora versions: 43 44".
   the ASan+UBSan build: 917, 912 passed, 5 skipped, 0 failed, no
   sanitizer reports (ctest-0.2.28-san-20261206-171309.log);
   check-shell-quoting 0; installer-iso.yml parses.
-- Images: see the next entry once built.
+- **Images (6 Dec, Pop!_OS + podman, one at a time, from ce523b1):**
+  `localhost/nexus-os:f45-kde` c72e719d0b5b and
+  `localhost/nexus-os:f45-minimal` 2624cabd551a, both `nexus 0.2.28
+  (ce523b1)` (f45-build-kde-0.2.28-20261206-172104.log,
+  f45-build-minimal-0.2.28-20261206-172541.log). check-add-ons on
+  f45-minimal: all 7 can be installed, Count Me off
+  (f45-check-add-ons-minimal-0.2.28-20261206-180815.log). check-add-ons
+  was not re-run on this f45-kde (it passed on a1bee83's).
 - **Not verified:** an ISO built with this (build-installer.sh needs
   sudo and xorriso/cpio/isomd5sum/mtools/squashfs-tools, none on this
   Pop!_OS); the install.img layout of an F45 ISO; that the pinned
