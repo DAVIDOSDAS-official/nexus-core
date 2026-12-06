@@ -267,6 +267,7 @@ std::string specsJson(const SpecsInfo& info) {
     out << "  \"firewall\": " << jsonString(info.firewall) << ",\n";
     out << "  \"ntsync\": " << (info.ntsync ? "true" : "false") << ",\n";
     out << "  \"addons\": " << jsonStringArray(info.addons) << ",\n";
+    out << "  \"addons_line\": " << jsonString(info.addonsLine) << ",\n";
     out << "  \"signature\": " << jsonString(info.signature) << ",\n";
     out << "  \"last_update\": " << jsonString(info.lastUpdate) << ",\n";
     out << "  \"unreadable\": " << jsonStringArray(info.unreadable) << "\n";

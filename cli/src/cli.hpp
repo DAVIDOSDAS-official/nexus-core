@@ -85,6 +85,7 @@ using nexus::system::pinnedImage;  // pins.hpp (0.1.81)
 #include <nexus/system/rpm_database.hpp>
 #include <nexus/system/plan_apply.hpp>
 #include <nexus/system/transaction_log.hpp>
+#include <nexus/system/add_on_record.hpp>
 #include <nexus/system/plan_check.hpp>
 #include <nexus/system/flatpak_permissions.hpp>
 #include <nexus/system/protection.hpp>
@@ -276,7 +277,9 @@ int commandInstallLayered(
     const std::vector<std::string>& names,
     const std::string& architecture,
     bool assumeYes,
-    const std::string& invocation
+    const std::string& invocation,
+    // 0.2.26: the add-ons this is for, written into root's history log.
+    const nexus::system::AddOnPackages& addOns = {}
 );
 int commandOptions(
     const nexus::AliasTable& aliases,

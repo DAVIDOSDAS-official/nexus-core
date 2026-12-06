@@ -1046,7 +1046,8 @@ int commandInstallLayered(
     const std::vector<std::string>& names,
     const std::string& architecture,
     bool assumeYes,
-    const std::string& invocation
+    const std::string& invocation,
+    const nexus::system::AddOnPackages& addOns
 ) {
     if (names.empty()) {
         return 0;
@@ -1236,6 +1237,8 @@ int commandInstallLayered(
     record.request = "setup: " + joined;
     record.resolved = joined;
     record.packages = decision.willChange;
+    // The add-ons, so `nexus specs` can say which are here (0.2.26).
+    record.addOns = addOns;
 
     const std::string log = nexus::system::defaultTransactionLog();
     const std::string marker = nexus::system::beginTransaction(log, record);

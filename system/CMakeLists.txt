@@ -38,6 +38,7 @@ add_library(nexus_system
     src/dualboot.cpp
     src/server.cpp
     src/specs.cpp
+    src/add_on_record.cpp
     src/clock.cpp
     src/suggest.cpp
     src/vpn_check.cpp

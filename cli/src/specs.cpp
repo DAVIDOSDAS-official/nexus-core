@@ -296,40 +296,43 @@ nexus::system::SpecsInfo collectSpecs(const std::string& sysfsRoot) {
         nexus::system::runCommand(
             "grep -qsx ntsync /etc/modules-load.d/*.conf "
             "/usr/lib/modules-load.d/*.conf", false).ok;
-    if (info.ntsync) {
-        info.addons.push_back("gaming");
-    }
-
-    // Hosting: Cockpit present, or a Nexus server defined.
-    bool hosting = nexus::system::commandExists("cockpit-bridge");
-    const fs::path quadlets = "/etc/containers/systemd";
-    std::vector<std::string> servers;
-    if (fs::exists(quadlets, ec)) {
-        for (const auto& entry : fs::directory_iterator(quadlets, ec)) {
-            const std::string name = entry.path().filename().string();
-            if (name.rfind("nexus-", 0) == 0 &&
-                entry.path().extension() == ".container") {
-                hosting = true;
-                servers.push_back(
-                    name.substr(6, name.size() - 6 - 10));  // strip ".container"
-            }
-        }
-    }
-    if (hosting) {
-        info.addons.push_back("hosting");
-    }
-
     // The running image: whether it was signature-checked, and when it
     // was built (the nearest thing to "last updated" without guessing).
     const auto deployments = readDeployments();
+    std::vector<std::string> layered;
     for (const auto& d : deployments) {
         if (d.booted) {
             // The same answer as the summary and the audit (0.1.95,
             // round-4 audit L1; this went by the prefix alone).
             info.signature = signingWords(updateSigningOf(d.image));
             info.lastUpdate = dayOf(d.date);
+            layered = d.layered;
             break;
         }
+    }
+
+    // Add-ons: what `nexus setup --apply` wrote into root's log, shown
+    // only while its packages are still layered on the running system
+    // (0.2.26, the Acer). Until 0.2.26 this guessed -- "gaming" from
+    // NTSync, "hosting" from cockpit-bridge or a nexus-*.container --
+    // and showed "hosting" on a machine with codecs, development and
+    // cybersecurity. Only on an image-based machine: elsewhere nothing
+    // is layered, and setup writes no add-on record.
+    if (!deployments.empty()) {
+        const std::string log = nexus::system::machineTransactionLog();
+        nexus::system::AddOnsSummary addOns;
+        if (fs::exists(log, ec) && ::access(log.c_str(), R_OK) != 0) {
+            addOns.known = nexus::system::AddOnsKnown::Unreadable;
+        } else {
+            addOns = nexus::system::addOnsFromHistory(
+                nexus::system::readTransactions(
+                    log, nexus::system::TransactionSource::Machine),
+                layered);
+        }
+        for (const auto& one : addOns.shown) {
+            info.addons.push_back(one.name);
+        }
+        info.addonsLine = nexus::system::describeAddOns(addOns);
     }
 
     return info;
@@ -402,13 +405,7 @@ int commandSpecs(const std::string& sysfsRoot, bool plain, bool json) {
     row("Encryption", info.encryption);
     row("Firewall", info.firewall);
     row("NTSync", info.ntsync ? "on" : "off");
-    if (!info.addons.empty()) {
-        std::string list;
-        for (const auto& a : info.addons) {
-            list += (list.empty() ? "" : ", ") + a;
-        }
-        row("Add-ons", list);
-    }
+    row("Add-ons", info.addonsLine);
     row("Image", info.signature);
     row("Built", info.lastUpdate);
 

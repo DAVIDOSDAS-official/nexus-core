@@ -105,6 +105,7 @@ TEST(SpecsTest, JsonHasEveryFieldAndEscapes) {
     info.disks.push_back({"/var", 13ULL << 30, 229ULL << 30});
     info.ntsync = true;
     info.addons = {"gaming", "hosting"};
+    info.addonsLine = "gaming, hosting";
     info.secureBoot = "off";
     info.encryption = "on (LUKS)";
     info.firewall = "on";
@@ -118,6 +119,8 @@ TEST(SpecsTest, JsonHasEveryFieldAndEscapes) {
     EXPECT_NE(json.find("\"cpu_cores\": 4"), std::string::npos);
     EXPECT_NE(json.find("\"ntsync\": true"), std::string::npos);
     EXPECT_NE(json.find("\"addons\": [\"gaming\", \"hosting\"]"),
+              std::string::npos);
+    EXPECT_NE(json.find("\"addons_line\": \"gaming, hosting\""),
               std::string::npos);
     EXPECT_NE(json.find("\"encryption\": \"on (LUKS)\""),
               std::string::npos);

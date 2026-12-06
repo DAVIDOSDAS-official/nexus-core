@@ -58,7 +58,12 @@ struct SpecsInfo {
     std::string encryption;      // "on (LUKS)", "off", "unknown"
     std::string firewall;        // "on", "off", "unknown"
     bool ntsync = false;         // the gaming add-on's kernel module
+    // Add-ons from root's history log, only while their packages are
+    // still layered (0.2.26; add_on_record.hpp). `addons` is the names
+    // shown; `addonsLine` what the Add-ons row says, which is also
+    // "not recorded (set up before 0.2.26)", "none" and the like.
     std::vector<std::string> addons;
+    std::string addonsLine;
     std::string signature;       // "signed", "unverified", ""
     std::string lastUpdate;      // "2026-10-28" (or "")
 
