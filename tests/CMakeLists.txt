@@ -250,3 +250,20 @@ add_test(NAME HelpListsEveryCommand
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/help-lists-every-command.sh
                  ${PROJECT_SOURCE_DIR}/cli/src/main.cpp
                  ${PROJECT_SOURCE_DIR}/cli/src/guide.cpp)
+
+# A log written by this nexus reads the same in nexus 0.2.25, whose
+# reader is kept unchanged in tests/legacy/0.2.25 (0.2.26: setup's record
+# gained Add-ons lines, and after a rollback 0.2.25 reads the same /var).
+# Built without nexus_system: the old reader and today's would clash.
+add_executable(read_log_0_2_25
+    legacy/read_log_0_2_25.cpp
+    legacy/0.2.25/transaction_log.cpp
+    ${PROJECT_SOURCE_DIR}/system/src/control_file.cpp)
+target_include_directories(read_log_0_2_25 BEFORE PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/legacy/0.2.25/include
+    ${PROJECT_SOURCE_DIR}/system/include)
+add_executable(write_log_current legacy/write_log_current.cpp)
+target_link_libraries(write_log_current PRIVATE nexus_system)
+add_test(NAME LogReadByNexus0225
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/log-read-by-0.2.25-check.sh
+                 $<TARGET_FILE:write_log_current> $<TARGET_FILE:read_log_0_2_25>)

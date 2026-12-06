@@ -225,3 +225,89 @@ TEST(AddOnRecordTest, AnUnreadableLogIsSaid) {
     EXPECT_EQ(describeAddOns(summary),
               "unknown (the machine's log could not be read)");
 }
+
+// --- Chosen add-ons that are already here (0.2.26, the Acer) --------
+//
+// `nexus setup codecs --apply` with codecs already layered said "This
+// machine already is what you asked for" and wrote nothing, so specs
+// said "not recorded" for good. Now --apply, after a yes, records the
+// add-ons from the layered packages that already satisfy them.
+
+TEST(AddOnRecordTest, AlreadyThereRecordsOnlyLayeredPackagesForEachAddOn) {
+    const std::map<std::string, std::set<std::string>> requirements = {
+        {"codecs", {"video-codecs", "audio-codecs"}},
+        {"development", {"c-compiler"}},
+    };
+    const std::vector<std::pair<std::string, std::string>> satisfied = {
+        {"video-codecs", "ffmpeg-free"},   // layered
+        {"audio-codecs", "pipewire"},      // came with the image
+        {"c-compiler", "gcc"},             // came with the image
+    };
+    const AddOnPackages got =
+        alreadyLayeredFor(requirements, satisfied, {"ffmpeg-free", "htop"});
+    ASSERT_EQ(got.size(), 2u);
+    EXPECT_EQ(got.at("codecs"), (std::set<std::string>{"ffmpeg-free"}));
+    EXPECT_TRUE(got.at("development").empty());
+}
+
+TEST(AddOnRecordTest, AlreadyThereRecordInstallsNothingAndReadsBack) {
+    TemporaryLog log;
+    const AddOnPackages already = {{"codecs", {"ffmpeg-free"}}};
+    const TransactionRecord record =
+        addOnsOnlyRecord(already, "2026-12-06T12:00:00Z");
+    EXPECT_TRUE(record.packages.empty());
+    EXPECT_EQ(record.request, "setup: codecs");
+    EXPECT_EQ(record.resolved, "nothing to install");
+    EXPECT_EQ(record.outcome, "recorded");
+    ASSERT_TRUE(recordTransaction(log.path, record));
+
+    const std::string text = fileText(log.path);
+    EXPECT_EQ(text.find("Added:"), std::string::npos) << text;
+    EXPECT_EQ(text.find("Attempted:"), std::string::npos) << text;
+    EXPECT_NE(text.find("Add-ons: codecs\n"), std::string::npos) << text;
+
+    const auto summary = addOnsFromHistory(
+        readTransactions(log.path, TransactionSource::Machine), {"ffmpeg-free"});
+    EXPECT_EQ(describeAddOns(summary), "codecs");
+    // And it goes, like any other, when its packages are removed.
+    EXPECT_EQ(describeAddOns(addOnsFromHistory(
+                  readTransactions(log.path, TransactionSource::Machine), {"htop"})),
+              "none still layered (codecs removed)");
+}
+
+TEST(AddOnRecordTest, AlreadyThereSaysRecordedAndNothingToInstall) {
+    EXPECT_EQ(recordedNothingToInstall({{"codecs", {"ffmpeg-free"}}}),
+              "recorded: codecs; nothing to install");
+    EXPECT_EQ(recordedNothingToInstall({{"codecs", {}}, {"development", {"gcc"}}}),
+              "recorded: codecs, development; nothing to install");
+}
+
+TEST(AddOnRecordTest, AlreadyThereAsksYesOrNoLikeAnyApply) {
+    const AddOnPackages already = {{"codecs", {"ffmpeg-free"}}};
+    const std::string path = "/var/lib/nexus/transactions.log";
+    for (const std::string& yes : {"y\n", "Y\n", "yes\n"}) {
+        std::istringstream in(yes);
+        std::ostringstream out;
+        EXPECT_TRUE(confirmRecordOnly(already, path, false, in, out)) << yes;
+        EXPECT_NE(out.str().find("Record codecs in " + path +
+                                 " (nothing is installed)? [y/N]"),
+                  std::string::npos) << out.str();
+    }
+    for (const std::string& no : {"n\n", "\n", "no\n", "yess\n", ""}) {
+        std::istringstream in(no);
+        std::ostringstream out;
+        EXPECT_FALSE(confirmRecordOnly(already, path, false, in, out))
+            << "answer: \"" << no << "\"";
+    }
+}
+
+TEST(AddOnRecordTest, AlreadyThereWithYesRecordsWithoutReading) {
+    std::istringstream in("n\n");   // would be a no if it were read
+    std::ostringstream out;
+    EXPECT_TRUE(confirmRecordOnly({{"codecs", {"ffmpeg-free"}}},
+                                  "/var/lib/nexus/transactions.log", true, in, out));
+    EXPECT_NE(out.str().find("-y given"), std::string::npos);
+    std::string rest;
+    std::getline(in, rest);
+    EXPECT_EQ(rest, "n");
+}

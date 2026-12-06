@@ -1,5 +1,6 @@
 #pragma once
 
+#include <iosfwd>
 #include <map>
 #include <set>
 #include <string>
@@ -46,6 +47,39 @@ AddOnPackages addOnPackagesFor(
     const std::map<std::string, std::set<std::string>>& requirements,
     const std::vector<std::pair<std::string, std::string>>& installed);
 
+// --- Chosen add-ons that are already here ---------------------------
+//
+// 0.2.26, the Acer: `nexus setup codecs --apply` on a machine that
+// already had codecs layered said "This machine already is what you
+// asked for", installed nothing and wrote nothing, so `nexus specs`
+// said "not recorded" for good. Now that --apply (after a yes) writes a
+// record of the add-ons alone, from the layered packages that already
+// satisfy each one, and installs nothing.
+
+// Like addOnPackagesFor, but `satisfied` is what already satisfies each
+// requirement, and only packages in `layered` count: a package that
+// came with the image is not the add-on's to record (see the limits in
+// patch 158).
+AddOnPackages alreadyLayeredFor(
+    const std::map<std::string, std::set<std::string>>& requirements,
+    const std::vector<std::pair<std::string, std::string>>& satisfied,
+    const std::vector<std::string>& layered);
+
+// The record: "setup: codecs, development" -> "nothing to install",
+// outcome "recorded", no packages, the add-ons. Read back by
+// addOnsFromHistory like a finished setup.
+TransactionRecord addOnsOnlyRecord(const AddOnPackages& addOns,
+                                   const std::string& when);
+
+// "recorded: codecs, development; nothing to install".
+std::string recordedNothingToInstall(const AddOnPackages& addOns);
+
+// The question every --apply asks: "Record ... ? [y/N]". -y (assumeYes)
+// says yes without reading. Only "y", "Y" or "yes" is a yes; anything
+// else, or no answer at all, is a no.
+bool confirmRecordOnly(const AddOnPackages& addOns, const std::string& log,
+                       bool assumeYes, std::istream& in, std::ostream& out);
+
 // --- What specs shows ----------------------------------------------
 
 enum class AddOnsKnown {
@@ -68,7 +102,8 @@ struct AddOnsSummary {
 };
 
 // From the records of root's log only (isMachineRecord): finished setup
-// records (outcome "staged" or "applied") that name add-ons. Records
+// records (outcome "staged" or "applied", or "recorded" for add-ons that
+// were already here) that name add-ons. Records
 // from the person's own log, or of unknown origin, are ignored.
 // `layered` is the running deployment's layered packages.
 AddOnsSummary addOnsFromHistory(const std::vector<TransactionRecord>& records,
