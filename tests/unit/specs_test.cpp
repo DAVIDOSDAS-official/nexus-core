@@ -2,6 +2,9 @@
 
 #include <nexus/system/specs.hpp>
 
+#include <fstream>
+#include <iterator>
+
 using namespace nexus::system;
 
 TEST(SpecsTest, CpuModelIsTheFirstModelName) {
@@ -130,4 +133,66 @@ TEST(SpecsTest, AnAbsurdUptimeIsZeroNotUndefined) {
     EXPECT_EQ(parseUptimeSeconds("inf 0\n"), 0);
     EXPECT_EQ(parseUptimeSeconds("nan 0\n"), 0);
     EXPECT_EQ(parseUptimeSeconds("31000000000 0\n"), 31000000000L);
+}
+
+// 0.2.26, the Acer: specs drew its own logo, and it was wrong. The logo
+// now comes from image/fastfetch/nexus-logo.txt; these say what is done
+// to it on the way to the screen, and nothing else.
+TEST(SpecsTest, LogoWithoutColoursIsTheFileWithItsMarksTakenOut) {
+    const std::string file = "$2$1o$2  $1o$2\n$2| \\ |\n";
+    EXPECT_EQ(renderLogo(file, "", "", ""), "o  o\n| \\ |\n");
+}
+
+TEST(SpecsTest, LogoNodesAreColourOneAndLinesColourTwo) {
+    const std::string file = "$2$1o$2--$1o$2\n";
+    EXPECT_EQ(renderLogo(file, "N", "E", "R"), "ENoE--NoER\n");
+}
+
+TEST(SpecsTest, LogoFromTheRepositoryKeepsEveryCharacter) {
+    std::ifstream in(std::string(NEXUS_SOURCE_DIR) +
+                     "/image/fastfetch/nexus-logo.txt");
+    ASSERT_TRUE(in.good());
+    const std::string file((std::istreambuf_iterator<char>(in)),
+                           std::istreambuf_iterator<char>());
+    std::string stripped;
+    for (std::size_t i = 0; i < file.size(); ++i) {
+        if (file[i] == '$' && i + 1 < file.size() &&
+            (file[i + 1] == '1' || file[i + 1] == '2')) {
+            ++i;
+        } else {
+            stripped += file[i];
+        }
+    }
+    EXPECT_EQ(renderLogo(file, "", "", ""), stripped);
+}
+
+// 0.2.26, the Acer: "/boot 0 / 1 GiB" where `df -h /boot` said 553M
+// used of 2.0G. Below 10 GiB, one decimal.
+TEST(SpecsTest, DiskSizesBelowTenGiBShowOneDecimal) {
+    constexpr std::uint64_t kMiB = 1024ULL * 1024;
+    constexpr std::uint64_t kGiB = 1024 * kMiB;
+    DiskUse boot;
+    boot.mount = "/boot";
+    boot.usedBytes = 553 * kMiB;
+    // df -h rounds up, so "2.0G" is any size above 1.9 GiB up to 2 GiB.
+    // The Acer's exact byte count was not read; both ends of that range:
+    boot.totalBytes = kGiB * 19 / 10 + kMiB;
+    EXPECT_EQ(formatDiskUse(boot), "/boot  0.5 / 1.9 GiB");
+    boot.totalBytes = 2 * kGiB - kMiB;
+    EXPECT_EQ(formatDiskUse(boot), "/boot  0.5 / 1.9 GiB");
+    // The old whole-GiB figure for the same disk was "0 / 1".
+}
+
+TEST(SpecsTest, DiskSizesAreCutDownToTheTenthNotRoundedUp) {
+    constexpr std::uint64_t kGiB = 1024ULL * 1024 * 1024;
+    EXPECT_EQ(formatGiB(2 * kGiB), "2.0");
+    EXPECT_EQ(formatGiB(9 * kGiB + kGiB / 2), "9.5");
+    EXPECT_EQ(formatGiB(9 * kGiB + kGiB * 99 / 100), "9.9");
+    EXPECT_EQ(formatGiB(0), "0.0");
+}
+
+TEST(SpecsTest, DiskSizesFromTenGiBAreWhole) {
+    constexpr std::uint64_t kGiB = 1024ULL * 1024 * 1024;
+    EXPECT_EQ(formatGiB(10 * kGiB), "10");
+    EXPECT_EQ(formatGiB(237 * kGiB + kGiB * 9 / 10), "237");
 }

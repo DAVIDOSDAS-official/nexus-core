@@ -86,6 +86,52 @@ long parseUptimeSeconds(const std::string& uptime) {
     return 0;
 }
 
+std::string renderLogo(const std::string& logoFile,
+                       const std::string& node,
+                       const std::string& edge,
+                       const std::string& reset) {
+    std::string out;
+    std::istringstream in(logoFile);
+    std::string line;
+    while (std::getline(in, line)) {
+        for (std::size_t i = 0; i < line.size(); ++i) {
+            if (line[i] == '$' && i + 1 < line.size() &&
+                (line[i + 1] == '1' || line[i + 1] == '2')) {
+                out += line[i + 1] == '1' ? node : edge;
+                ++i;
+            } else {
+                out += line[i];
+            }
+        }
+        out += reset;
+        out += '\n';
+    }
+    return out;
+}
+
+std::string formatGiB(std::uint64_t bytes) {
+    constexpr std::uint64_t kTenthGiB = 1024ULL * 1024 * 1024 / 10;
+    // Cut down to the tenth, never up, as the whole-GiB figure was (so a
+    // size is never shown bigger than it is). On the Acer, 553 MiB used
+    // of a /boot `df -h` calls "2.0G" (df rounds up) is "0.5 / 1.9".
+    const std::uint64_t tenths = bytes / kTenthGiB;
+    char buf[32];
+    if (tenths < 100) {
+        std::snprintf(buf, sizeof buf, "%llu.%llu",
+                      static_cast<unsigned long long>(tenths / 10),
+                      static_cast<unsigned long long>(tenths % 10));
+    } else {
+        std::snprintf(buf, sizeof buf, "%llu",
+                      static_cast<unsigned long long>(tenths / 10));
+    }
+    return buf;
+}
+
+std::string formatDiskUse(const DiskUse& disk) {
+    return disk.mount + "  " + formatGiB(disk.usedBytes) + " / " +
+           formatGiB(disk.totalBytes) + " GiB";
+}
+
 std::string formatUptime(long seconds) {
     if (seconds < 60) {
         return "up less than a minute";

@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.25** (patches 1–156). **881 automated tests**: 876 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.26** (patches 1–157). **891 automated tests**: 886 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (6 Dec, on Pop!_OS, branch specs-fixes). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,67 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 157 (0.2.26, branch specs-fixes from main): `nexus specs` logo and disk sizes; the Secure Boot hint and a test for command hints.** By Claude, 5–6 Dec. From real-hardware reports on the Acer.
+- **Logo.** specs drew its own copy of the node-graph N, by hand in
+  code, and that copy was wrong: counted one column per character, its
+  right-hand line stood at columns 11, 10, 10, 9, 8 (leaning left a
+  column a row), its first two rows both began a diagonal (the doubled
+  one), and its lines were teal (ESC[38;5;31m). fastfetch drew the mark
+  right from image/fastfetch/nexus-logo.txt on the same Acer. Now specs
+  uses that file, copied in at build time (cmake/nexus_logo.h.in ->
+  build/generated/nexus_logo.h; editing the file re-runs cmake), drawn
+  by `renderLogo` in nexus::system: $1 (nodes) ESC[36m, $2 (lines)
+  ESC[37m, the colours fastfetch uses for the same file. Full size, no
+  smaller version; no new logo drawn.
+  ctest `SpecsLogo` runs the built nexus under `script` (so it sees a
+  terminal) and compares its first 11 lines with the file, character for
+  character and colour for colour; `SpecsLogoSelfTest` moves the middle
+  node one column in a copy and requires a failure. Unit tests
+  `SpecsTest.Logo*`.
+- **Disk sizes.** The Acer: "/boot 0 / 1 GiB" where `df -h /boot` said
+  553M used of 2.0G -- whole GiB, cut down. Now one decimal below
+  10 GiB, still cut down, never rounded up: "0.5 / 1.9 GiB" (df -h rounds
+  up, so its "2.0G" is a size above 1.9 GiB). Whole GiB from 10. specs
+  reads /boot (the kernels partition), the same mount as doctor, not
+  /boot/efi. Tests `SpecsTest.DiskSizes*`; the Acer's exact byte count
+  was not read, so the test covers both ends of what df shows as 2.0G.
+- **`secureboot` is the main name everywhere.** `nexus security` said
+  "see: nexus secure-boot", a second name that works; it now says
+  `nexus secureboot`, the name README and `nexus --help` use. The
+  `nexus help` page (guide.cpp) listed `secure-boot` as the main name;
+  it now lists `secureboot` and says `secure-boot` is the second name.
+  Both still run the same command. ctest `HintsNameRealCommands`
+  (+ self-test): every "see: nexus X" / "try: nexus X" in cli/src and
+  system/src, and every command `nexus help` lists in its column, uses
+  a name `nexus --help` lists. Checked: it failed on the old hint; the
+  self-test plants a made-up command, a hint with a second name and a
+  help-page line with one, and each fails.
+- **Add-ons line: not changed; the history log cannot say which
+  add-ons were chosen.** specs reads no record of `nexus setup`: it
+  shows "gaming" if NTSync is set up and "hosting" if `cockpit-bridge`
+  is on the PATH or /etc/containers/systemd has a nexus-*.container;
+  codecs, development, cybersecurity and the rest have no check, so
+  they never appear. The plan was to read what `nexus setup --apply`
+  wrote to root's log (/var/lib/nexus/transactions.log) and confirm
+  against what is layered. That log does not hold the add-on names: on
+  the image, setup writes one record, `Request: setup: <packages>`,
+  whose words are the resolved package names (install.cpp,
+  commandInstallLayered: `record.request = "setup: " + joined`, joined
+  from setup's `wanted` list); on dnf/apt, one record per package with
+  no "setup" at all; Flatpaks through `nexus app install`. Getting
+  "codecs" back from that would be guessing from packages again.
+  Proposed: setup also writes the chosen add-on names into the record
+  (e.g. `Add-ons: codecs,development`), and specs reads those from the
+  machine log only and checks the packages are still layered. Records
+  written before that change would still not say. Waiting for a
+  decision.
+- Verified: see the ctest line at the top; check-shell-quoting 0.
+  **Test needed** on the Acer: `nexus specs` in Konsole and on the
+  text console, the logo straight, nodes teal and lines white; /boot as
+  "0.5 / 1.9 GiB".
+- Note for merging: branch f45 is also at 0.2.25; whichever lands second
+  needs the next number.
 
 **Patch 156 (no version bump): the weekly image build retries the cosign download too.** By Claude, 1 Dec. Same one retry, 30 s later, as patch 155 gave installer-iso.yml; still only when the run signs. Verified: YAML parses; check-workflow-secrets, check-shell-quoting and pin-actions (dry run) report 0 problems. Not run: the workflow itself (GitHub only).
 
