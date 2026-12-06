@@ -58,7 +58,12 @@ struct SpecsInfo {
     std::string encryption;      // "on (LUKS)", "off", "unknown"
     std::string firewall;        // "on", "off", "unknown"
     bool ntsync = false;         // the gaming add-on's kernel module
+    // Add-ons from root's history log, only while their packages are
+    // still layered (0.2.26; add_on_record.hpp). `addons` is the names
+    // shown; `addonsLine` what the Add-ons row says, which is also
+    // "not recorded (set up before 0.2.26)", "none" and the like.
     std::vector<std::string> addons;
+    std::string addonsLine;
     std::string signature;       // "signed", "unverified", ""
     std::string lastUpdate;      // "2026-10-28" (or "")
 
@@ -94,6 +99,26 @@ std::string parseOsReleaseValue(const std::string& osRelease,
                                 const std::string& key);
 
 // --- Formatting ----------------------------------------------------
+
+// The logo in fastfetch's file format (image/fastfetch/nexus-logo.txt)
+// made ready for a terminal: "$1" becomes `node`, "$2" becomes `edge`,
+// and `reset` ends every line. Nothing else changes, so with three
+// empty strings it is the file with its colour marks taken out
+// (0.2.26: specs drew its own copy, and it was wrong on the Acer).
+std::string renderLogo(const std::string& logoFile,
+                       const std::string& node,
+                       const std::string& edge,
+                       const std::string& reset);
+
+// A size in GiB for `nexus specs`: one decimal below 10 GiB ("1.9"),
+// whole from 10 ("237"), cut down, never rounded up. 0.2.26, the Acer:
+// whole GiB alone showed /boot as "0 / 1 GiB" where `df -h` said 553M
+// used of 2.0G.
+std::string formatGiB(std::uint64_t bytes);
+
+// "/boot  0.6 / 1.9 GiB": used, then the whole size.
+std::string formatDiskUse(const DiskUse& disk);
+
 
 // The whole thing as one JSON object, for scripts and bug reports.
 std::string specsJson(const SpecsInfo& info);

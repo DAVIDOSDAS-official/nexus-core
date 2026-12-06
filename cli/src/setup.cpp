@@ -304,6 +304,9 @@ int commandSetup(
         << here.items.size() << "\n\n";
 
     std::vector<std::string> wanted;
+    // Each package with the requirement it is for, so the history
+    // record can say which add-on it was for (0.2.26).
+    std::vector<std::pair<std::string, std::string>> wantedFor;
     std::vector<std::string> wantedFlatpaks;
     std::size_t unavailable = 0;
 
@@ -385,6 +388,7 @@ int commandSetup(
             << "\n            " << name << "\n";
 
         wanted.push_back(name);
+        wantedFor.emplace_back(item.requirement, name);
     }
 
     const std::size_t total = wanted.size() + wantedFlatpaks.size();
@@ -535,13 +539,38 @@ int commandSetup(
 
     using Kind = nexus::system::SetupStep::Kind;
 
+    // Which add-ons this is, and each one's packages, for root's history
+    // log (0.2.26, the Acer: `nexus specs` showed "Add-ons: hosting" on
+    // a machine with codecs, development and cybersecurity, because it
+    // could only guess). Each chosen add-on's own requirements, written
+    // as checkProfile writes them, matched with what is installed for
+    // each requirement. `nexus specs` reads this back.
+    std::map<std::string, std::set<std::string>> requirementsOf;
+    {
+        std::string name;
+        std::stringstream names(chosen);
+        while (std::getline(names, name, ',')) {
+            for (const nexus::Profile& one : loaded.profiles) {
+                if (one.name != name) {
+                    continue;
+                }
+                auto& own = requirementsOf[name];
+                for (const auto& requirement : one.requirements) {
+                    own.insert(nexus::toString(requirement));
+                }
+            }
+        }
+    }
+    const nexus::system::AddOnPackages addOns =
+        nexus::system::addOnPackagesFor(requirementsOf, wantedFor);
+
     for (const auto& step : steps) {
         if (step.kind != Kind::Layer) {
             continue;
         }
         const int status = commandInstallLayered(
             aliases, universe, installed, step.names, architecture,
-            assumeYes, invocation);
+            assumeYes, invocation, addOns);
         for (const std::string& name : step.names) {
             if (status == 0) {
                 done += 1;

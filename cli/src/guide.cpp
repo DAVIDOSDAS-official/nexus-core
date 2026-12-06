@@ -33,7 +33,7 @@ Every command reads by default. Only --apply changes anything.
 This page is nexus help (or nexus guide). Every command is on it;
 nexus --help lists them one per line, with their options. Two have
 a second name: nexus cybersecurity is nexus cyber, and
-nexus secureboot is nexus secure-boot.
+nexus secure-boot is nexus secureboot.
 
 WHAT IS ON THIS MACHINE
 
@@ -53,7 +53,7 @@ SECURITY AND PRIVACY
                                 kernel settings, what starts by itself
   sudo nexus security harden --apply
                                 stricter kernel settings (undo: harden off)
-  nexus secure-boot             is Secure Boot on, and how to turn it on
+  nexus secureboot              is Secure Boot on, and how to turn it on
   nexus vpn                     is a VPN carrying the traffic; DNS and
                                 IPv6 leaks; the kill switch
   nexus vpn keys                WireGuard keys, for your own VPN server

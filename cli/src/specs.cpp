@@ -4,6 +4,7 @@
 // which had grown past 11,000 lines; it was moved here unchanged.
 
 #include "cli.hpp"
+#include "nexus_logo.h"
 
 namespace nexus_cli {
 
@@ -59,36 +60,39 @@ std::string describeGpu(const std::filesystem::path& cardDevice) {
 
 struct Palette {
     const char* reset = "";
-    const char* node = "";    // the logo's nodes
-    const char* edge = "";    // the logo's lines
+    const char* node = "";    // the logo's nodes, $1
+    const char* edge = "";    // the logo's lines, $2
     const char* label = "";   // field names
     const char* dim = "";     // notes
 };
 
+// Node and line colours are fastfetch's for the same file
+// (image/fastfetch/config.jsonc: $1 cyan -> ESC[36m, $2 white ->
+// ESC[37m), so specs and fastfetch look the same (0.2.26).
 Palette paletteFor(bool colour) {
     if (!colour) {
         return Palette{};
     }
     return Palette{
         "\033[0m",
-        "\033[96m",          // bright cyan
-        "\033[38;5;31m",     // teal
+        "\033[36m",          // teal (the terminal's cyan)
+        "\033[37m",          // white
         "\033[1m",           // bold
         "\033[38;5;244m",    // grey
     };
 }
 
-// The Nexus node-graph N: four corner nodes and one in the middle,
-// the same mark as the logo, drawn so the terminal's colours can be
-// seen to render.
+// The Nexus node-graph N, from image/fastfetch/nexus-logo.txt (copied
+// in at build time, nexus_logo.h). 0.2.26, the Acer: until then specs
+// drew its own copy by hand, and the copy itself was wrong: counted one
+// column per character, its right-hand line stood at columns 11, 10,
+// 10, 9, 8 (leaning left a column a row), its first two rows both began
+// a diagonal, and its lines were teal. fastfetch drew the file right on
+// the same machine. One file now, the same in fastfetch and here; ctest
+// SpecsLogo compares the two character for character.
 void drawLogo(const Palette& p) {
-    const std::string n = p.node, e = p.edge, r = p.reset;
-    std::cout
-        << "   " << n << "●" << e << "╲      " << n << "●" << r << "\n"
-        << "   " << e << "│" << n << "╲" << e << "     │" << r << "\n"
-        << "   " << e << "│ " << n << "●" << e << "    │" << r << "\n"
-        << "   " << e << "│  " << n << "╲" << e << "  │" << r << "\n"
-        << "   " << n << "●" << e << "   ╲" << n << "●" << r << "\n";
+    std::cout << nexus::system::renderLogo(kNexusLogoFile, p.node, p.edge,
+                                           p.reset);
 }
 
 // The 16 terminal colours as blocks, then a smooth true-colour sweep:
@@ -201,7 +205,9 @@ nexus::system::SpecsInfo collectSpecs(const std::string& sysfsRoot) {
     }
 
     // Disks: where files and system versions live, not "/" (the
-    // read-only image, always full). Each filesystem once.
+    // read-only image, always full). Each filesystem once. "/boot" is
+    // the partition with the kernels of each system version (2.0G on
+    // the Acer), the same one `nexus doctor` reads; not /boot/efi.
     struct Place { const char* path; };
     const Place places[] = {{"/var"}, {"/boot"}, {"/home"}};
     std::set<unsigned long> seen;
@@ -290,40 +296,43 @@ nexus::system::SpecsInfo collectSpecs(const std::string& sysfsRoot) {
         nexus::system::runCommand(
             "grep -qsx ntsync /etc/modules-load.d/*.conf "
             "/usr/lib/modules-load.d/*.conf", false).ok;
-    if (info.ntsync) {
-        info.addons.push_back("gaming");
-    }
-
-    // Hosting: Cockpit present, or a Nexus server defined.
-    bool hosting = nexus::system::commandExists("cockpit-bridge");
-    const fs::path quadlets = "/etc/containers/systemd";
-    std::vector<std::string> servers;
-    if (fs::exists(quadlets, ec)) {
-        for (const auto& entry : fs::directory_iterator(quadlets, ec)) {
-            const std::string name = entry.path().filename().string();
-            if (name.rfind("nexus-", 0) == 0 &&
-                entry.path().extension() == ".container") {
-                hosting = true;
-                servers.push_back(
-                    name.substr(6, name.size() - 6 - 10));  // strip ".container"
-            }
-        }
-    }
-    if (hosting) {
-        info.addons.push_back("hosting");
-    }
-
     // The running image: whether it was signature-checked, and when it
     // was built (the nearest thing to "last updated" without guessing).
     const auto deployments = readDeployments();
+    std::vector<std::string> layered;
     for (const auto& d : deployments) {
         if (d.booted) {
             // The same answer as the summary and the audit (0.1.95,
             // round-4 audit L1; this went by the prefix alone).
             info.signature = signingWords(updateSigningOf(d.image));
             info.lastUpdate = dayOf(d.date);
+            layered = d.layered;
             break;
         }
+    }
+
+    // Add-ons: what `nexus setup --apply` wrote into root's log, shown
+    // only while its packages are still layered on the running system
+    // (0.2.26, the Acer). Until 0.2.26 this guessed -- "gaming" from
+    // NTSync, "hosting" from cockpit-bridge or a nexus-*.container --
+    // and showed "hosting" on a machine with codecs, development and
+    // cybersecurity. Only on an image-based machine: elsewhere nothing
+    // is layered, and setup writes no add-on record.
+    if (!deployments.empty()) {
+        const std::string log = nexus::system::machineTransactionLog();
+        nexus::system::AddOnsSummary addOns;
+        if (fs::exists(log, ec) && ::access(log.c_str(), R_OK) != 0) {
+            addOns.known = nexus::system::AddOnsKnown::Unreadable;
+        } else {
+            addOns = nexus::system::addOnsFromHistory(
+                nexus::system::readTransactions(
+                    log, nexus::system::TransactionSource::Machine),
+                layered);
+        }
+        for (const auto& one : addOns.shown) {
+            info.addons.push_back(one.name);
+        }
+        info.addonsLine = nexus::system::describeAddOns(addOns);
     }
 
     return info;
@@ -386,13 +395,8 @@ int commandSpecs(const std::string& sysfsRoot, bool plain, bool json) {
                       std::to_string(info.ramTotalMiB) + " MiB");
     }
     for (std::size_t i = 0; i < info.disks.size(); ++i) {
-        const auto& d = info.disks[i];
-        const auto gib = [](std::uint64_t b) {
-            return std::to_string(b / (1024ULL * 1024 * 1024));
-        };
-        row(i == 0 ? "Disk" : "",
-            d.mount + "  " + gib(d.usedBytes) + " / " + gib(d.totalBytes) +
-            " GiB");
+        // One decimal below 10 GiB (0.2.26): a 2 GB /boot was "0 / 1".
+        row(i == 0 ? "Disk" : "", nexus::system::formatDiskUse(info.disks[i]));
     }
     row("Battery", info.battery);
 
@@ -401,13 +405,7 @@ int commandSpecs(const std::string& sysfsRoot, bool plain, bool json) {
     row("Encryption", info.encryption);
     row("Firewall", info.firewall);
     row("NTSync", info.ntsync ? "on" : "off");
-    if (!info.addons.empty()) {
-        std::string list;
-        for (const auto& a : info.addons) {
-            list += (list.empty() ? "" : ", ") + a;
-        }
-        row("Add-ons", list);
-    }
+    row("Add-ons", info.addonsLine);
     row("Image", info.signature);
     row("Built", info.lastUpdate);
 

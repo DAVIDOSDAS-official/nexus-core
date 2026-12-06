@@ -18,6 +18,7 @@
 #include <atomic>
 #include <iterator>
 
+#include <nexus/system/add_on_record.hpp>
 #include <nexus/system/control_file.hpp>
 
 namespace nexus::system {
@@ -293,6 +294,10 @@ std::string formatRecord(const TransactionRecord& record, const std::string& mar
         << "Resolved: " << oneLine(record.resolved) << "\n"
         << "Outcome: " << oneLine(record.outcome) << "\n"
         << "Exit: " << record.exitCode << "\n";
+    if (!record.addOns.empty()) {
+        out << "Add-ons: " << oneLine(formatAddOnNames(record.addOns)) << "\n"
+            << "Add-on-Packages: " << oneLine(formatAddOnPackages(record.addOns)) << "\n";
+    }
     if (!record.packages.empty()) {
         if (!marker.empty() || !record.succeeded) {
             out << "Attempted:";
@@ -717,6 +722,8 @@ std::vector<TransactionRecord> readTransactions(
         record.outcome = stanza.value("outcome");
         record.exitCode = std::atoi(stanza.value("exit").c_str());
         record.unfinished = record.outcome == "started";
+        record.addOns = parseAddOns(stanza.value("add-ons"),
+                                    stanza.value("add-on-packages"));
         record.succeeded =
             !record.unfinished &&
             (stanza.has("added") || stanza.has("removed"));

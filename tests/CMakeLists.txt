@@ -67,6 +67,7 @@ add_executable(component_test
     unit/add_on_choices_test.cpp
     unit/checked_plan_size_test.cpp
     unit/leftovers_test.cpp
+    unit/add_on_record_test.cpp
 )
 
 # add_on_choices_test reads the real profiles and aliases (0.2.18).
@@ -102,6 +103,21 @@ add_test(NAME Fastfetch
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/fastfetch-check.sh ${PROJECT_SOURCE_DIR})
 add_test(NAME FastfetchSelfTest
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/fastfetch-check.sh --self-test ${PROJECT_SOURCE_DIR})
+# nexus specs shows image/fastfetch/nexus-logo.txt, character for
+# character, in fastfetch's colours (0.2.26, the Acer).
+add_test(NAME SpecsLogo
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/specs-logo-check.sh $<TARGET_FILE:nexus>
+                 ${PROJECT_SOURCE_DIR}/image/fastfetch/nexus-logo.txt)
+add_test(NAME SpecsLogoSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/specs-logo-check.sh --self-test $<TARGET_FILE:nexus>
+                 ${PROJECT_SOURCE_DIR}/image/fastfetch/nexus-logo.txt)
+set_tests_properties(SpecsLogo SpecsLogoSelfTest PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+# Every "see: nexus ..." / "try: nexus ..." hint names a real command
+# (0.2.26).
+add_test(NAME HintsNameRealCommands
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/hints-name-real-commands.sh ${PROJECT_SOURCE_DIR})
+add_test(NAME HintsNameRealCommandsSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/hints-name-real-commands.sh --self-test ${PROJECT_SOURCE_DIR})
 # -y is the same as --yes, and nexus --help names both (0.2.17).
 add_test(NAME YesShortFlag
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/yes-short-flag-check.sh $<TARGET_FILE:nexus>

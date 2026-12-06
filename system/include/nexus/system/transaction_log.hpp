@@ -1,10 +1,18 @@
 #pragma once
 
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
 
 namespace nexus::system {
+
+// The add-ons a `nexus setup --apply` installed, each with the packages
+// it layered for that add-on (0.2.26). Written as
+//   Add-ons: codecs, development
+//   Add-on-Packages: codecs=ffmpeg-free gstreamer1-plugin-libav; development=gcc
+// and read back by `nexus specs` (see add_on_record.hpp).
+using AddOnPackages = std::map<std::string, std::set<std::string>>;
 
 enum class TransactionKind {
     Install,
@@ -57,6 +65,11 @@ struct TransactionRecord {
     // was interrupted.
     bool unfinished = false;
     int exitCode = 0;
+
+    // Only on a `nexus setup --apply` record, from 0.2.26: what was
+    // chosen, and which of `packages`' requested names were for which
+    // add-on. Empty on every other record and on older setup records.
+    AddOnPackages addOns;
 
     // Where it was read from; see TransactionSource. Not stored in the
     // log: a file cannot be trusted to say whose it is.
