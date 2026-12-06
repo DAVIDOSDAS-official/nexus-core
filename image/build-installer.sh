@@ -64,12 +64,14 @@ fi
 # that takes a quarter of an hour rather than after it.
 if [ "${TYPE}" = "anaconda-iso" ]; then
     missing=""
-    for tool in xorriso cpio implantisomd5 mcopy mtype; do
+    # unsquashfs and python3 (0.2.28): "Encrypt my data" is ticked by
+    # patching the installer's own storage.glade, read from the ISO.
+    for tool in xorriso cpio implantisomd5 mcopy mtype unsquashfs python3; do
         command -v "${tool}" > /dev/null 2>&1 || missing="${missing} ${tool}"
     done
     if [ -n "${missing}" ]; then
         echo "Missing:${missing}. Install them once:" >&2
-        echo "    sudo apt install xorriso cpio isomd5sum mtools" >&2
+        echo "    sudo apt install xorriso cpio isomd5sum mtools squashfs-tools python3" >&2
         exit 1
     fi
 fi
@@ -302,19 +304,59 @@ if [ "${TYPE}" = "anaconda-iso" ]; then
     fi
 
     (cd "${WORK}/root" && gzip -dc ../ours.img | cpio -idmu --quiet)
+
+    # "Encrypt my data" ticked by default (0.2.28, Preview 5 installer
+    # plan item 1; see image/installer/encrypt-by-default.py for why).
+    # The storage screen's file is taken from this ISO's own installer
+    # (images/install.img), so the patched copy always matches the
+    # Anaconda that will read it, and is laid over it by product.img.
+    # Any surprise stops the build: an ISO whose box is silently
+    # unticked again is the thing this is here to prevent.
+    GLADE=usr/share/anaconda/ui/spokes/storage.glade
+    mkdir -p "${WORK}/installer"
+    if ! xorriso -osirrox on -indev "${ISO}" \
+            -extract /images/install.img "${WORK}/installer/install.img" \
+            > /dev/null 2>&1; then
+        echo "Could not read images/install.img from the ISO, so" >&2
+        echo "\"Encrypt my data\" could not be ticked. Do not publish it." >&2
+        exit 1
+    fi
+    # Listed to a file, not piped into grep -q: with pipefail, grep
+    # stopping at the first match fails the listing it cut short.
+    unsquashfs -l "${WORK}/installer/install.img" \
+        > "${WORK}/installer/list" 2> /dev/null || true
+    if grep -qx "squashfs-root/${GLADE}" "${WORK}/installer/list"; then
+        unsquashfs -no-xattrs -f -d "${WORK}/installer/root" \
+            "${WORK}/installer/install.img" "${GLADE}" > /dev/null
+    elif grep -qx "squashfs-root/LiveOS/rootfs.img" "${WORK}/installer/list" \
+            && command -v debugfs > /dev/null 2>&1; then
+        # Older layout: a filesystem image inside the squashfs.
+        unsquashfs -no-xattrs -f -d "${WORK}/installer/outer" \
+            "${WORK}/installer/install.img" LiveOS/rootfs.img > /dev/null
+        mkdir -p "${WORK}/installer/root/${GLADE%/*}"
+        debugfs -R "dump /${GLADE} ${WORK}/installer/root/${GLADE}" \
+            "${WORK}/installer/outer/LiveOS/rootfs.img" > /dev/null 2>&1
+    fi
+    if [ ! -s "${WORK}/installer/root/${GLADE}" ]; then
+        echo "No ${GLADE} in the ISO's installer, so \"Encrypt my" >&2
+        echo "data\" could not be ticked. Do not publish it." >&2
+        exit 1
+    fi
+    mkdir -p "${WORK}/root/${GLADE%/*}"
+    if ! python3 "${ROOT}/image/installer/encrypt-by-default.py" \
+            "${WORK}/installer/root/${GLADE}" "${WORK}/root/${GLADE}"; then
+        echo "\"Encrypt my data\" could not be ticked (above). Do not" >&2
+        echo "publish this ISO." >&2
+        exit 1
+    fi
+    rm -rf "${WORK}/installer"
     (cd "${WORK}/root" && find . | cpio -o -H newc --quiet | gzip -9) \
         > "${WORK}/product.img"
 
-    # The boot text. Every menu entry already has `quiet`, and the
-    # installer still scrolled two screens of systemd's "[ OK ]" lines
-    # before its first window (filmed in the VM, 1 October): that list
-    # is systemd's, not the kernel's. show_status=error hides it and
-    # still prints a line when something fails. (Not "auto": auto turns
-    # the whole list back on once boot is slow, and the installer always
-    # is -- it loads its image from the disc first. The 0.1.28 test ISO
-    # with "auto" showed the full list in the VM, 2 October.)
-    # Not on the troubleshooting entries
-    # (basic graphics, rescue): there the text is the point.
+    # The boot options (systemd.show_status=error, and since 0.2.28
+    # inst.pauseatsummary): image/installer/boot-options.sh says what
+    # each is for. Added to the install entries only, not to the
+    # troubleshooting ones (basic graphics, rescue).
     #
     # Three copies of the menu: /EFI/BOOT/grub.cfg and
     # /boot/grub2/grub.cfg on the disc, and the one UEFI machines read,
@@ -327,9 +369,8 @@ if [ "${TYPE}" = "anaconda-iso" ]; then
     # on UEFI -- found testing this on 2 October. Its menu is edited in
     # place in the finished ISO instead (mtools at the file's offset),
     # so not one byte of the boot setup moves. See below.
-    QUIET="systemd.show_status=error rd.systemd.show_status=error"
     quiet_menu() {
-        sed -i -E "/^[[:space:]]*linux .*inst\.stage2=/{/nomodeset|inst\.rescue|show_status/!s/\$/ ${QUIET}/}" "$1"
+        bash "${ROOT}/image/installer/boot-options.sh" "$1"
     }
     MAPS=()
     mkdir -p "${WORK}/boot"
@@ -380,12 +421,12 @@ if [ "${TYPE}" = "anaconda-iso" ]; then
             quiet_menu "${WORK}/efi-inner.cfg"
             if mcopy -o -i "${efi}" "${WORK}/efi-inner.cfg" ::/EFI/BOOT/grub.cfg \
                     && mtype -i "${efi}" ::/EFI/BOOT/grub.cfg \
-                       | grep -q 'show_status=error'; then
+                       | awk '/inst\.stage2=/ && /show_status=error/ && /inst\.pauseatsummary/ {f = 1} END {exit !f}'; then
                 quieted=$(( quieted + 1 ))
             fi
         fi
     fi
-    echo "Boot menus made quiet: ${quieted} of 3."
+    echo "Boot menus with Nexus's options (quiet, pause at summary): ${quieted} of 3."
 
     # The boot record must be what it was: as many UEFI boot entries as
     # the ISO osbuild made. If anything above lost one, the ISO would

@@ -145,6 +145,18 @@ add_test(NAME CountMeOffBothRepoFolders
 add_test(NAME SigningPolicyMergedOnBothLayouts
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/merge-policy-check.sh ${PROJECT_SOURCE_DIR})
 
+# The installer ticks "Encrypt my data" by default: build-installer.sh
+# patches the ISO's own storage.glade, adding one line, and stops on
+# anything it does not recognise (0.2.28, Preview 5 installer plan).
+add_test(NAME InstallerEncryptMyDataTicked
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-encrypt-default-check.sh ${PROJECT_SOURCE_DIR})
+
+# The installer's install entries get show_status=error and
+# inst.pauseatsummary (it waits for "Begin Installation"); the
+# troubleshooting entries are left alone (0.2.28, Preview 5 installer plan).
+add_test(NAME InstallerBootOptions
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-boot-options-check.sh ${PROJECT_SOURCE_DIR})
+
 # nexus doctor names a network card with no driver and the firmware
 # file the kernel asked for (0.2.14, the Acer).
 add_test(NAME DoctorNetworkCard

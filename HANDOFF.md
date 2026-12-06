@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.27** (patches 1–160). **915 automated tests**: 910 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (6 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.28** (patches 1–161). **917 automated tests**: 912 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (6 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,59 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 161 (0.2.28, branch f45): installer: "Encrypt my data" ticked by default; it waits for "Begin Installation".** By Claude, 6 Dec. The Preview 5 installer plan, items 1 and 2 ("Preview 5 (David, 3 Dec)" under Next). Committed locally, not pushed.
+- **Re-checked against Anaconda 45.30** (anaconda-gui/-core
+  45.30-1.fc45, in a fedora:45 container, 6 Dec): one
+  `encryptionCheckbox` in storage.glade, no `active` property; the file
+  ships as /usr/share/anaconda/ui/spokes/storage.glade and Anaconda
+  reads UI files from /usr/share/anaconda/ui/ first
+  (UIObject._findUIFile); the storage spoke only ever calls
+  `set_active(True)` (when the request is already encrypted), so
+  unticking works. `inst.pauseatsummary`: in anaconda_options.txt,
+  parsed as `--pauseatsummary`, passed by /usr/bin/anaconda into
+  `set_runtime_install_session`, and the GUI hub auto-continues only
+  when it is not set. Plan unchanged.
+- **1. Encrypt my data.** New `image/installer/encrypt-by-default.py`:
+  adds `<property name="active">True</property>` to the one checkbox,
+  one line, the rest byte for byte; stops on a missing or doubled
+  checkbox, an `active` already there, or a file that does not parse.
+  build-installer.sh takes storage.glade from the ISO's own
+  images/install.img (unsquashfs; the older LiveOS/rootfs.img layout
+  through debugfs), patches it into product.img at the same path, and
+  stops ("Do not publish it") if any step fails. No copy in the repo.
+  New tools: `unsquashfs` (apt `squashfs-tools`), python3; added to
+  the tool check and to installer-iso.yml's apt line.
+- **2. inst.pauseatsummary.** build-installer.sh's menu edit moved into
+  `image/installer/boot-options.sh` (so it can be tested) and adds,
+  once each, `systemd.show_status=error rd.systemd.show_status=error
+  inst.pauseatsummary` to the install entries only (not basic
+  graphics, not rescue). The UEFI menu's check now requires the pause
+  too; the build prints "Boot menus with Nexus's options (quiet, pause
+  at summary): N of 3".
+- Tests: `InstallerEncryptMyDataTicked` (sample with 45.30's checkbox
+  object verbatim: one line added, in place, the label not mistaken
+  for the checkbox; refuses missing, twice, already active, not XML,
+  no file; checked that it fails with the "already active" guard
+  removed), `InstallerBootOptions` (install entries get all three once,
+  troubleshooting and other lines untouched, idempotent, partial entry,
+  missing file; self-test without the pause fails).
+  docs/SECURITY-LEDGER.md section 14 (P5-1, P5-2).
+- Verified: ctest 917 tests, 912 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.28-20261206-170741.log); then
+  the ASan+UBSan build: 917, 912 passed, 5 skipped, 0 failed, no
+  sanitizer reports (ctest-0.2.28-san-20261206-171309.log);
+  check-shell-quoting 0; installer-iso.yml parses.
+- Images: see the next entry once built.
+- **Not verified:** an ISO built with this (build-installer.sh needs
+  sudo and xorriso/cpio/isomd5sum/mtools/squashfs-tools, none on this
+  Pop!_OS); the install.img layout of an F45 ISO; that the pinned
+  bootc-image-builder makes an F45 ISO at all. **Test needed** in a VM
+  with two disks: box ticked on arrival; untick + Done: no passphrase,
+  no encryption; Custom works; Reclaim space encrypts only the new
+  partitions; the installer waits at the summary with the account
+  filled in; basic graphics and rescue boot as before. Text-mode
+  installer: not covered.
 
 **Patch 160 (0.2.27, branch f45): main (0.2.26, patches 157–159) merged into f45.** By Claude, 6 Dec. Committed locally, not pushed.
 - `git merge origin/main` (main at cd21ecf, PR #9) into `f45`: no

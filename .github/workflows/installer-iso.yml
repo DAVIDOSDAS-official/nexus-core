@@ -66,13 +66,15 @@ jobs:
       # answered "503 Service Unavailable" for isomd5sum and the run died.
       # apt now retries each file 5 times, and the whole install is
       # tried up to 3 times, a minute apart, inside the 15-minute cap.
+      # squashfs-tools (0.2.28): build-installer.sh reads the installer's
+      # storage.glade from images/install.img to tick "Encrypt my data".
       - name: Tools
         timeout-minutes: 15
         run: |
           APT="-o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
           for attempt in 1 2 3; do
             if sudo apt-get ${APT} update &&
-               sudo apt-get ${APT} install -y xorriso cpio isomd5sum mtools; then
+               sudo apt-get ${APT} install -y xorriso cpio isomd5sum mtools squashfs-tools; then
               exit 0
             fi
             echo "apt failed (attempt ${attempt} of 3); a mirror may be down."
