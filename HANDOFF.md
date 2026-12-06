@@ -47,13 +47,50 @@ Fedora versions: 43 44".
   separately, the ASan+UBSan build: 915, 910 passed, 5 skipped,
   0 failed, no sanitizer reports
   (~/Documents/nexus-test-logs/ctest-0.2.27-san-20261206-073231.log);
-  check-shell-quoting 0. Not run: an F45 image build with the merged
-  code, anything on real hardware.
-- **Open, not fixed (noted 6 Dec):** `sudo nexus setup X --apply` run
-  twice on an add-on that is already there writes two identical
-  `[recorded]` rows (cli/src/setup.cpp, the "already is what you asked
-  for" branch, records without reading root's log first). It should
-  say the add-on is already recorded and write nothing.
+  check-shell-quoting 0.
+- **Image (6 Dec, Pop!_OS + podman):** `localhost/nexus-os:f45-kde`
+  rebuilt alone from a1bee83 (`--target desktop`, NEXUS_PROFILE=kde,
+  image 877b881c7760); `nexus --version` in it: `nexus 0.2.27
+  (a1bee83)`. check-add-ons: all 8 add-ons can be installed, Count Me
+  off (f45-build-kde-0.2.27-20261206-090326.log,
+  f45-check-add-ons-kde-0.2.27-20261206-112813.log). Exported with
+  `podman save --format oci-archive` to ~/vm/f45-kde.ociarchive,
+  3,188,186,112 bytes, sha256
+  15122b3857526433d08d8da606e8a516e7af16da91bc7e15535eb60a89d1dcce.
+- **Phase C, VM: Passed (David, 6 Dec).** Fresh 0.2.25 install ->
+  update to 0.2.26 -> `nexus setup codecs,gaming,development` ->
+  rebase to the f45-kde oci-archive above (0.2.27, a1bee83). On F45:
+  it boots; the 16 layered packages are kept; specs "Add-ons: codecs,
+  development, gaming"; 0 failed units; the countme timer masked; no
+  repository file with countme=1; boot-check "remembered as good".
+  Then `nexus rollback` to 0.2.26 on F44: the add-ons are read
+  correctly from the log 0.2.27 wrote. Then rolled forward to 0.2.27
+  again.
+- **The Acer's layered packages on F45: Passed (read-only, 6 Dec).**
+  In a throwaway fedora:45 container with RPM Fusion 45 free and
+  nonfree enabled, all 30 resolve under the same names (gcc-c++
+  aircrack-ng alsa-utils cmake cockpit cockpit-podman distrobox
+  gamemode gamescope gdb gobuster gstreamer1-plugin-libav
+  gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly
+  intel-media-driver isoimagewriter john ktouch libavcodec-freeworld
+  make mangohud mesa-vulkan-drivers ninja-build nmap plasma-nm-openvpn
+  python3-pip radare2 thunderbird wireguard-tools wireshark); none
+  missing or renamed. All 30 together solve with no problem (750
+  packages, answered no, nothing installed). Note: `john` in F45 is
+  still the fc43 build (1.9.0-12.fc43), not rebuilt, but installable.
+  (~/Documents/nexus-test-logs/f45-acer-packages-20261206-162452.log)
+- **Not tested:** real hardware; the F45 ISO and installer; the
+  minimal edition on F45 (not rebuilt from a1bee83).
+- **Open, not fixed (noted 6 Dec):**
+  - `sudo nexus setup X --apply` run twice on an add-on that is
+    already there writes two identical `[recorded]` rows
+    (cli/src/setup.cpp, the "already is what you asked for" branch,
+    records without reading root's log first). It should say the
+    add-on is already recorded and write nothing.
+  - `nexus history` prints a Flatpak's whole permission list on one
+    line.
+  - A rollback row in `nexus history` stays "[staged]" after the
+    restart into it.
 
 **Patch 159 (0.2.26, branch specs-fixes): add-ons already there are recorded; 0.2.25 reads the new log.** By Claude, 6 Dec.
 - **Already there.** On the Acer `nexus setup codecs` says "This machine
