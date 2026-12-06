@@ -190,7 +190,7 @@ ARG REFRESH=none
 # they are in /usr/share/dnf5/repos.d, read-only on the machine, so
 # copy one to /etc/yum.repos.d and change it there).
 #
-# 0.2.26, the Fedora 45 move: the repository files moved from
+# 0.2.27, the Fedora 45 move: the repository files moved from
 # /etc/yum.repos.d to /usr/share/dnf5/repos.d, and the old one-line
 # sed here failed the build on the empty folder. The editing and the
 # check are now one script, nexus-countme-off, which covers both

@@ -67,6 +67,7 @@ add_executable(component_test
     unit/add_on_choices_test.cpp
     unit/checked_plan_size_test.cpp
     unit/leftovers_test.cpp
+    unit/add_on_record_test.cpp
 )
 
 # add_on_choices_test reads the real profiles and aliases (0.2.18).
@@ -102,6 +103,21 @@ add_test(NAME Fastfetch
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/fastfetch-check.sh ${PROJECT_SOURCE_DIR})
 add_test(NAME FastfetchSelfTest
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/fastfetch-check.sh --self-test ${PROJECT_SOURCE_DIR})
+# nexus specs shows image/fastfetch/nexus-logo.txt, character for
+# character, in fastfetch's colours (0.2.26, the Acer).
+add_test(NAME SpecsLogo
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/specs-logo-check.sh $<TARGET_FILE:nexus>
+                 ${PROJECT_SOURCE_DIR}/image/fastfetch/nexus-logo.txt)
+add_test(NAME SpecsLogoSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/specs-logo-check.sh --self-test $<TARGET_FILE:nexus>
+                 ${PROJECT_SOURCE_DIR}/image/fastfetch/nexus-logo.txt)
+set_tests_properties(SpecsLogo SpecsLogoSelfTest PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+# Every "see: nexus ..." / "try: nexus ..." hint names a real command
+# (0.2.26).
+add_test(NAME HintsNameRealCommands
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/hints-name-real-commands.sh ${PROJECT_SOURCE_DIR})
+add_test(NAME HintsNameRealCommandsSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/hints-name-real-commands.sh --self-test ${PROJECT_SOURCE_DIR})
 # -y is the same as --yes, and nexus --help names both (0.2.17).
 add_test(NAME YesShortFlag
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/yes-short-flag-check.sh $<TARGET_FILE:nexus>
@@ -118,14 +134,14 @@ add_test(NAME Prompt
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/prompt-check.sh ${PROJECT_SOURCE_DIR}/image/prompt/nexus-prompt.sh)
 
 # Count Me is off in every repository folder, on Fedora 44 and Fedora
-# 45 layouts, and the build fails if it survives (0.2.26, the Fedora 45
+# 45 layouts, and the build fails if it survives (0.2.27, the Fedora 45
 # move: the .repo files left /etc/yum.repos.d).
 add_test(NAME CountMeOffBothRepoFolders
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/countme-check.sh ${PROJECT_SOURCE_DIR})
 
 # The Nexus signing rule is merged into Fedora's container policy on
 # Fedora 44 (/etc) and Fedora 45 (/usr/share) layouts and written to
-# /etc/containers/policy.json (0.2.26, the Fedora 45 move).
+# /etc/containers/policy.json (0.2.27, the Fedora 45 move).
 add_test(NAME SigningPolicyMergedOnBothLayouts
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/merge-policy-check.sh ${PROJECT_SOURCE_DIR})
 
@@ -246,3 +262,20 @@ add_test(NAME HelpListsEveryCommand
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/help-lists-every-command.sh
                  ${PROJECT_SOURCE_DIR}/cli/src/main.cpp
                  ${PROJECT_SOURCE_DIR}/cli/src/guide.cpp)
+
+# A log written by this nexus reads the same in nexus 0.2.25, whose
+# reader is kept unchanged in tests/legacy/0.2.25 (0.2.26: setup's record
+# gained Add-ons lines, and after a rollback 0.2.25 reads the same /var).
+# Built without nexus_system: the old reader and today's would clash.
+add_executable(read_log_0_2_25
+    legacy/read_log_0_2_25.cpp
+    legacy/0.2.25/transaction_log.cpp
+    ${PROJECT_SOURCE_DIR}/system/src/control_file.cpp)
+target_include_directories(read_log_0_2_25 BEFORE PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/legacy/0.2.25/include
+    ${PROJECT_SOURCE_DIR}/system/include)
+add_executable(write_log_current legacy/write_log_current.cpp)
+target_link_libraries(write_log_current PRIVATE nexus_system)
+add_test(NAME LogReadByNexus0225
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/log-read-by-0.2.25-check.sh
+                 $<TARGET_FILE:write_log_current> $<TARGET_FILE:read_log_0_2_25>)

@@ -35,3 +35,12 @@ target_link_libraries(nexus
         nexus_system
         nexus_hardware
 )
+
+# `nexus specs` shows the same logo as fastfetch, copied in at build
+# time from its one source (0.2.26: specs drew its own copy by hand, and
+# that copy leaned and had a doubled diagonal; seen on the Acer). Editing the file re-runs cmake.
+set(NEXUS_LOGO_SOURCE "${PROJECT_SOURCE_DIR}/image/fastfetch/nexus-logo.txt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NEXUS_LOGO_SOURCE}")
+file(READ "${NEXUS_LOGO_SOURCE}" NEXUS_LOGO_TEXT)
+configure_file("${PROJECT_SOURCE_DIR}/cmake/nexus_logo.h.in"
+               "${NEXUS_VERSION_DIR}/nexus_logo.h" @ONLY)

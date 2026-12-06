@@ -88,8 +88,10 @@ before touching anything. Dual boot with Windows is not supported.
   Nexus will do / It will not" screen.
 - **Updates on your terms.** A new signed image is built every week
   with Fedora's latest fixes. Your machine checks daily and tells you.
-  Nothing is installed, and the computer never restarts by itself,
-  until you say so. The previous version stays in the boot menu.
+  Nothing is installed, and the computer never restarts to take an
+  update, until you say so. The previous version stays in the boot menu, and
+  if an update starts but the login screen does not appear within
+  2½ minutes, Nexus goes back to it by itself.
 - **Next to your Linux.** `sudo nexus dualboot` lists the other systems
   on the disk; `sudo nexus dualboot 1 --apply` restarts straight into
   one, once. Each one starts through its own signed loader, so Secure

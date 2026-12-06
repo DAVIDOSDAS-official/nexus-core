@@ -91,7 +91,7 @@ else
     echo "    (no NetworkManager in this image)"
 fi
 
-# 0.2.26, the Fedora 45 move: the .repo files are in
+# 0.2.27, the Fedora 45 move: the .repo files are in
 # /usr/share/dnf5/repos.d there, and /etc/yum.repos.d is empty. The
 # old `grep -ls ... /etc/yum.repos.d/*.repo` then exits 2 and this
 # check passed without reading a single file -- and grep exits 2 even

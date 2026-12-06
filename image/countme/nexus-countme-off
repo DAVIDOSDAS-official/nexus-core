@@ -9,7 +9,7 @@
 # ROOT is the system's root folder (default /). --check changes
 # nothing and only reports.
 #
-# 0.2.26, the Fedora 45 move (HANDOFF, "Next"): Fedora 45 moved its
+# 0.2.27, the Fedora 45 move (HANDOFF, "Next"): Fedora 45 moved its
 # .repo files from /etc/yum.repos.d (now empty) to
 # /usr/share/dnf5/repos.d. The old step, `sed -i ...
 # /etc/yum.repos.d/*.repo`, then fails the build with "can't read".

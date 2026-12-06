@@ -268,7 +268,7 @@ int commandSecurity(const std::vector<std::string>& words, bool apply, const std
                  sb.shimValidationDisabled ? "sudo mokutil --enable-validation   (then restart)" : "");
         else if (sb.state == nexus::hardware::SecureBootState::Disabled)
             line("warn", "Secure Boot", "off: the firmware would start unsigned boot code too.",
-                 "firmware settings -> Secure Boot; see: nexus secure-boot");
+                 "firmware settings -> Secure Boot; see: nexus secureboot");
     }
 
     if (commandExists("getenforce")) {

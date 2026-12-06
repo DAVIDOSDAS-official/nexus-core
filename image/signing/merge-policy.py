@@ -5,7 +5,7 @@ Run once in image/Containerfile. Merges into Fedora's policy rather
 than replacing it, so registries this project knows nothing about keep
 the rules Fedora gave them.
 
-Where Fedora's policy is (0.2.26, the Fedora 45 move): up to Fedora 44
+Where Fedora's policy is (0.2.27, the Fedora 45 move): up to Fedora 44
 it was /etc/containers/policy.json. Fedora 45's containers-common
 (0.70) ships it as /usr/share/containers/policy.json instead and has
 no /etc copy, so this script stopped the build with FileNotFoundError

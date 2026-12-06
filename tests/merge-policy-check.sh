@@ -6,7 +6,7 @@
 #
 #     tests/merge-policy-check.sh <source dir>
 #
-# 0.2.26, the Fedora 45 move: Fedora 45's containers-common (0.70)
+# 0.2.27, the Fedora 45 move: Fedora 45's containers-common (0.70)
 # ships the policy as /usr/share/containers/policy.json and no
 # /etc/containers/policy.json; image/signing/merge-policy.py opened the
 # /etc path and stopped both image builds with FileNotFoundError

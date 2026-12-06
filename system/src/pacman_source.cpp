@@ -40,7 +40,7 @@ int comparePacmanConstraint(
     const std::string& provided,
     const std::string& required
 ) {
-    // 0.2.26: compareRpmConstraint now counts the provided epoch when
+    // 0.2.27: compareRpmConstraint now counts the provided epoch when
     // the constraint names none, as rpm does (measured on Fedora 45).
     // pacman keeps the rule it had -- an unnamed epoch matches any --
     // until pacman's own behaviour is measured: it was not, and this

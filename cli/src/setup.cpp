@@ -304,6 +304,9 @@ int commandSetup(
         << here.items.size() << "\n\n";
 
     std::vector<std::string> wanted;
+    // Each package with the requirement it is for, so the history
+    // record can say which add-on it was for (0.2.26).
+    std::vector<std::pair<std::string, std::string>> wantedFor;
     std::vector<std::string> wantedFlatpaks;
     std::size_t unavailable = 0;
 
@@ -385,8 +388,31 @@ int commandSetup(
             << "\n            " << name << "\n";
 
         wanted.push_back(name);
+        wantedFor.emplace_back(item.requirement, name);
     }
 
+    // Which add-ons this is, and each one's packages, for root's history
+    // log (0.2.26, the Acer: `nexus specs` showed "Add-ons: hosting" on
+    // a machine with codecs, development and cybersecurity, because it
+    // could only guess). Each chosen add-on's own requirements, written
+    // as checkProfile writes them, matched with what is installed for
+    // each requirement. `nexus specs` reads this back.
+    std::map<std::string, std::set<std::string>> requirementsOf;
+    {
+        std::string name;
+        std::stringstream names(chosen);
+        while (std::getline(names, name, ',')) {
+            for (const nexus::Profile& one : loaded.profiles) {
+                if (one.name != name) {
+                    continue;
+                }
+                auto& own = requirementsOf[name];
+                for (const auto& requirement : one.requirements) {
+                    own.insert(nexus::toString(requirement));
+                }
+            }
+        }
+    }
     const std::size_t total = wanted.size() + wantedFlatpaks.size();
 
     // 0.2.16: on the image, every package in one rpm-ostree transaction.
@@ -421,6 +447,74 @@ int commandSetup(
 
         std::cout
             << "\nThis machine already is what you asked for.\n";
+
+        // Already here, and still not in the history (0.2.26, the Acer:
+        // codecs layered, `nexus setup codecs --apply` wrote nothing, so
+        // `nexus specs` said "not recorded" for good). --apply records
+        // the add-ons, with the layered packages that already satisfy
+        // each, after the same yes as any --apply. Nothing is installed.
+        if (layering) {
+            std::vector<std::pair<std::string, std::string>> satisfiedBy;
+            for (const auto& item : here.items) {
+                if (!item.satisfied) {
+                    continue;
+                }
+                for (const std::string& id : item.provided) {
+                    std::string name = id;
+                    for (const Component& component : installed) {
+                        if (component.id() == id) {
+                            name = component.name();
+                            break;
+                        }
+                    }
+                    satisfiedBy.emplace_back(item.requirement, name);
+                }
+            }
+            std::vector<std::string> layeredNow;
+            for (const auto& d : readDeployments()) {
+                if (d.booted) {
+                    layeredNow = d.layered;
+                    break;
+                }
+            }
+            const nexus::system::AddOnPackages already =
+                nexus::system::alreadyLayeredFor(requirementsOf, satisfiedBy,
+                                                 layeredNow);
+            const std::string log = nexus::system::machineTransactionLog();
+
+            if (!already.empty()) {
+                if (!apply) {
+                    std::cout
+                        << "Nothing to install. With --apply, Nexus records "
+                        << nexus::system::formatAddOnNames(already)
+                        << " in this machine's history (" << log
+                        << "),\nso `nexus specs` can show it. Nothing is "
+                           "installed either way.\n";
+                    return 0;
+                }
+                if (!nexus::system::haveRootPrivileges()) {
+                    std::cout
+                        << "\nRecording it needs root. Re-run with sudo:\n"
+                        << "    sudo " << invocation
+                        << "\n\nNothing has been changed.\n";
+                    return 1;
+                }
+                if (!nexus::system::confirmRecordOnly(already, log, assumeYes,
+                                                      std::cin, std::cout)) {
+                    std::cout << "Nothing has been changed.\n";
+                    return 1;
+                }
+                if (!nexus::system::recordTransaction(
+                        log, nexus::system::addOnsOnlyRecord(
+                                 already, nexus::system::currentTimestamp()))) {
+                    std::cerr << "\nCould not write to " << log
+                              << ". Nothing has been changed.\n";
+                    return 1;
+                }
+                std::cout << "\n" << nexus::system::recordedNothingToInstall(already)
+                          << "\n";
+            }
+        }
 
         // Chosen and already here is still a choice: the reminder has
         // nothing left to say, and the add-on's wallpaper follows.
@@ -535,13 +629,18 @@ int commandSetup(
 
     using Kind = nexus::system::SetupStep::Kind;
 
+    // Which add-ons this is, and each one's packages, for root's history
+    // log (requirementsOf, above; 0.2.26).
+    const nexus::system::AddOnPackages addOns =
+        nexus::system::addOnPackagesFor(requirementsOf, wantedFor);
+
     for (const auto& step : steps) {
         if (step.kind != Kind::Layer) {
             continue;
         }
         const int status = commandInstallLayered(
             aliases, universe, installed, step.names, architecture,
-            assumeYes, invocation);
+            assumeYes, invocation, addOns);
         for (const std::string& name : step.names) {
             if (status == 0) {
                 done += 1;

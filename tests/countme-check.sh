@@ -5,7 +5,7 @@
 #
 #     tests/countme-check.sh <source dir>
 #
-# 0.2.26, the Fedora 45 move: Fedora 45 keeps its .repo files in
+# 0.2.27, the Fedora 45 move: Fedora 45 keeps its .repo files in
 # /usr/share/dnf5/repos.d and leaves /etc/yum.repos.d empty (checked in
 # fedora-bootc:45, 5 Dec 2026). The old Containerfile step only knew
 # /etc/yum.repos.d. What this pins down, on fake root folders:
@@ -89,7 +89,7 @@ root="$(layout old44 f44)"
 if old_step "${root}" && [ "$(count_on "${root}")" -eq 0 ]; then
     pass "old step on a Fedora 44 layout"
 else
-    fail "old step on a Fedora 44 layout should pass (it did before 0.2.26)"
+    fail "old step on a Fedora 44 layout should pass (it did before 0.2.27)"
 fi
 
 root="$(layout old45 f45)"

@@ -273,7 +273,7 @@ int compareRpmConstraint(
     const RpmVersion right = parseRpmVersion(required);
 
     // A constraint that names no epoch means epoch 0, and the provided
-    // epoch still counts. 0.2.26, the Fedora 45 move: this used to drop
+    // epoch still counts. 0.2.27, the Fedora 45 move: this used to drop
     // the provided epoch ("names no epoch, matches any epoch"), so
     // cmake-data's "emacs-filesystem >= 31.1" was judged unmet by
     // emacs-filesystem 1:30.2, and `nexus setup development` said

@@ -43,7 +43,7 @@ int compareRpmSegments(const std::string& left, const std::string& right);
 // Epoch is not like release: a constraint that names no epoch means
 // epoch 0, and the provided epoch is still compared, so 2:1.0 meets
 // ">= 1.1" and does not meet "= 1.0" (rpm 6.1 and dnf5, Fedora 45,
-// 0.2.26; it used to ignore the epoch).
+// 0.2.27; it used to ignore the epoch).
 //
 // Comparing the strings whole instead makes almost every desktop
 // package in Fedora unsatisfiable, which is exactly what it did.

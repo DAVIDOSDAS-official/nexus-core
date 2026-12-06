@@ -8,7 +8,7 @@
 set -uo pipefail
 
 # The Fedora the Containerfile builds on, not a number written here:
-# this said 42 until the Fedora 45 move (0.2.26), two releases late.
+# this said 42 until the Fedora 45 move (0.2.27), two releases late.
 FEDORA="$(sed -n 's/^ARG FEDORA_VERSION=//p' \
     "$(dirname "$0")/Containerfile" | head -n 1)"
 IMAGE="${IMAGE:-quay.io/fedora/fedora-bootc:${FEDORA}}"

@@ -271,7 +271,7 @@ TEST(RpmVersionTest, ConstraintIsComparedAtItsOwnPrecision) {
         compareRpmConstraint("6.10.2-1.fc42", "6.10.2-1.fc42"), 0);
 
     // No epoch named means epoch 0; the provided epoch still counts
-    // (0.2.26, see AMissingEpochInAConstraintIsEpochZero).
+    // (0.2.27, see AMissingEpochInAConstraintIsEpochZero).
     EXPECT_GT(compareRpmConstraint("2:1.0-1", "1.0"), 0);
 
     // A named epoch is still compared.
@@ -282,7 +282,7 @@ TEST(RpmVersionTest, ConstraintIsComparedAtItsOwnPrecision) {
     EXPECT_GT(compareRpmConstraint("6.10.3-1.fc42", "6.10.2"), 0);
 }
 
-// 0.2.26, the Fedora 45 move: cmake-data requires
+// 0.2.27, the Fedora 45 move: cmake-data requires
 // "emacs-filesystem >= 31.1" and Fedora 45 has emacs-filesystem
 // 1:30.2-3.fc45. rpm and dnf install it; Nexus said nothing provided
 // cmake, because it dropped the provided epoch when the constraint had

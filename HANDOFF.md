@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.25** (patches 1–156). **881 automated tests**: 876 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Nov, on Pop!_OS). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.27** (patches 1–160). **915 automated tests**: 910 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (6 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,181 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 160 (0.2.27, branch f45): main (0.2.26, patches 157–159) merged into f45.** By Claude, 6 Dec. Committed locally, not pushed.
+- `git merge origin/main` (main at cd21ecf, PR #9) into `f45`: no
+  conflicts. README.md line 9 keeps "Fedora 45" on f45; HANDOFF keeps
+  both histories (157–159 here, the f45 "Phase A" entry under "Next").
+- Version 0.2.27. The f45 work's comments said "0.2.26, the Fedora 45
+  move"; that number went to main's specs work, so they now say 0.2.27
+  (image/Containerfile, check-add-ons.sh, countme/nexus-countme-off,
+  signing/merge-policy.py, verify-packages.sh, rpm_version.{hpp,cpp},
+  pacman_source.cpp, tests/countme-check.sh, merge-policy-check.sh,
+  rpm_version_test.cpp, tests/CMakeLists.txt lines 137 and 144). No
+  code changed.
+- Verified: ctest 915 tests, 910 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.27-20261206-072633.log); then,
+  separately, the ASan+UBSan build: 915, 910 passed, 5 skipped,
+  0 failed, no sanitizer reports
+  (~/Documents/nexus-test-logs/ctest-0.2.27-san-20261206-073231.log);
+  check-shell-quoting 0. Not run: an F45 image build with the merged
+  code, anything on real hardware.
+- **Open, not fixed (noted 6 Dec):** `sudo nexus setup X --apply` run
+  twice on an add-on that is already there writes two identical
+  `[recorded]` rows (cli/src/setup.cpp, the "already is what you asked
+  for" branch, records without reading root's log first). It should
+  say the add-on is already recorded and write nothing.
+
+**Patch 159 (0.2.26, branch specs-fixes): add-ons already there are recorded; 0.2.25 reads the new log.** By Claude, 6 Dec.
+- **Already there.** On the Acer `nexus setup codecs` says "This machine
+  already is what you asked for", so --apply wrote no record and specs
+  said "not recorded" for good. Now, on the image, that case: without
+  --apply it says "Nothing to install. With --apply, Nexus records
+  codecs in this machine's history (...)"; with --apply it needs root
+  (else "Re-run with sudo", nothing changed), asks "Record codecs in
+  /var/lib/nexus/transactions.log (nothing is installed)? [y/N]" (-y:
+  no question), then writes one record -- `setup: codecs` ->
+  `nothing to install`, outcome `recorded`, no packages, the Add-on
+  lines -- and prints "recorded: codecs; nothing to install". The
+  packages recorded for each add-on are the ones that already satisfy
+  its requirements AND are layered on the running deployment (not
+  those from the image). specs counts `recorded` like `staged`. A no
+  changes nothing (the setup reminder and wallpaper are left too).
+  `nexus history` shows it as `setup: codecs -> nothing to install
+  [recorded]`.
+- **Rollback to 0.2.25.** 0.2.25's reader is kept byte for byte in
+  tests/legacy/0.2.25 (from 6dba76f; checksums in tests/legacy/README.md),
+  built with today's control_file.cpp (unchanged since 0.2.25) into
+  `read_log_0_2_25`, apart from nexus_system. ctest `LogReadByNexus0225`
+  writes a log with this version (an install, a setup with Add-on lines,
+  a `recorded` record, an interrupted setup with Add-on lines) and
+  requires 0.2.25 to read every field as expected, and exactly the same
+  as the same log with the Add-on lines deleted. Passed: 0.2.25 reads
+  records as "Key: value" stanzas and looks up only the keys it knows.
+  (0.2.25's `nexus history` shows the `recorded` row with that outcome.)
+- **CI `release` job** (tests.yml, `timeout-minutes: 30`): cancelled at
+  35m on main 3f9cc46 (5 Dec) and ad9f8fb (6 Dec), README-only commits
+  without add_on_record_test.cpp; GitHub no longer has those jobs' logs
+  (BlobNotFound). On 1 Dec whole runs took 22-26 min. The specs-fixes
+  run's release job was re-run 6 Dec 09:04; see the report for its
+  result. Timeout not changed.
+- Tests: `AddOnRecordTest.*` now 20 (+5: layered-only packages,
+  record and read back, the message, yes/no answers, -y); ctest
+  `LogReadByNexus0225`. Verified: ctest 912 tests, 907 passed,
+  5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.26-20261206-040822.log);
+  check-shell-quoting 0. **Test needed** on the Acer: `nexus setup
+  codecs` (the new line), `sudo nexus setup codecs --apply` (question,
+  answer n: nothing; again, y: "recorded: codecs; nothing to install"),
+  then `nexus specs` "Add-ons: codecs" and `nexus history` the new row.
+
+**Patch 158 (0.2.26, branch specs-fixes): `nexus specs` shows the add-ons `nexus setup` recorded, not guesses.** By Claude, 6 Dec. From the Acer ("Add-ons: hosting" with codecs, development and cybersecurity layered). Still 0.2.26: that version is not built or released anywhere yet, and "set up before 0.2.26" below is the wording asked for.
+- **Recorded.** `nexus setup --apply`, on the image, now writes two
+  lines into its record in root's log (/var/lib/nexus/transactions.log):
+  `Add-ons: codecs, development` and
+  `Add-on-Packages: codecs=ffmpeg-free; development=gcc make`. Which
+  package is for which add-on comes from each chosen add-on's own
+  requirements, matched with the requirement each package was chosen
+  for (a requirement two add-ons share counts for both). No extra
+  solving. New nexus::system add_on_record.{hpp,cpp}; the field is
+  `TransactionRecord::addOns`, written and read by transaction_log.cpp.
+  On dnf/apt machines (not Nexus) setup writes no add-on record.
+- **Read back.** specs reads root's log only (never the person's own
+  log, which they can write anything into), takes finished setup
+  records ("staged" or "applied"; started, failed or refused ones do
+  not count), and shows an add-on only while its packages are layered
+  on the running deployment (`rpm-ostree status`, LayeredPackages):
+  all of them -> the name; some -> "development (1 of 2 packages)";
+  none -> not shown. Every recorded add-on gone -> "none still layered
+  (codecs removed)". An add-on that needed nothing layered is shown.
+  No add-on record but packages layered -> "not recorded (set up before
+  0.2.26)"; no record and nothing layered -> "none"; root's log there
+  but not readable by this user -> "unknown (the machine's log could
+  not be read)". Not on a machine that is not image-based (no row).
+  JSON: `addons` (names shown) and `addons_line` (the row's text).
+- **Removed:** the guesses ("gaming" from NTSync, "hosting" from
+  cockpit-bridge or a nexus-*.container). The NTSync row stays.
+- **Limits.** A package of the add-on that was in the image already
+  is not recorded (nothing was layered for it). Flatpak parts (gaming,
+  media, school) are not checked. An add-on set up but not yet started
+  into (staged, no restart) is not shown until the restart. Setups from
+  before this change stay "not recorded" until setup is run again
+  (patch 159: also when the add-ons are already there).
+- Tests: `AddOnRecordTest.*` (16): names recorded, package to add-on
+  matching, names read back, a second setup adds to the first, only
+  root's log counts, unfinished/failed setups ignored, odd names in the
+  log dropped, an add-on whose packages were removed later (all, some,
+  every add-on), one that needed nothing, a log with no record (old
+  setup record with layered packages, no log at all), an unreadable
+  log. `SpecsTest.JsonHasEveryFieldAndEscapes` checks `addons_line`.
+- Verified: ctest 906 tests, 901 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.26-20261206-031313.log);
+  check-shell-quoting 0. **Test needed** on the Acer (rpm-ostree):
+  `sudo nexus setup codecs --apply`, restart, then `sudo tail -20
+  /var/lib/nexus/transactions.log` shows the two Add-on lines and
+  `nexus specs` shows "Add-ons: codecs"; before that, on the current
+  log, "not recorded (set up before 0.2.26)"; `sudo nexus remove
+  ffmpeg-free --apply` (or another codecs package), restart, and codecs
+  shows "(n of m packages)" or goes.
+
+**Patch 157 (0.2.26, branch specs-fixes from main): `nexus specs` logo and disk sizes; the Secure Boot hint and a test for command hints.** By Claude, 5–6 Dec. From real-hardware reports on the Acer.
+- **Logo.** specs drew its own copy of the node-graph N, by hand in
+  code, and that copy was wrong: counted one column per character, its
+  right-hand line stood at columns 11, 10, 10, 9, 8 (leaning left a
+  column a row), its first two rows both began a diagonal (the doubled
+  one), and its lines were teal (ESC[38;5;31m). fastfetch drew the mark
+  right from image/fastfetch/nexus-logo.txt on the same Acer. Now specs
+  uses that file, copied in at build time (cmake/nexus_logo.h.in ->
+  build/generated/nexus_logo.h; editing the file re-runs cmake), drawn
+  by `renderLogo` in nexus::system: $1 (nodes) ESC[36m, $2 (lines)
+  ESC[37m, the colours fastfetch uses for the same file. Full size, no
+  smaller version; no new logo drawn.
+  ctest `SpecsLogo` runs the built nexus under `script` (so it sees a
+  terminal) and compares its first 11 lines with the file, character for
+  character and colour for colour; `SpecsLogoSelfTest` moves the middle
+  node one column in a copy and requires a failure. Unit tests
+  `SpecsTest.Logo*`.
+- **Disk sizes.** The Acer: "/boot 0 / 1 GiB" where `df -h /boot` said
+  553M used of 2.0G -- whole GiB, cut down. Now one decimal below
+  10 GiB, still cut down, never rounded up: "0.5 / 1.9 GiB" (df -h rounds
+  up, so its "2.0G" is a size above 1.9 GiB). Whole GiB from 10. specs
+  reads /boot (the kernels partition), the same mount as doctor, not
+  /boot/efi. Tests `SpecsTest.DiskSizes*`; the Acer's exact byte count
+  was not read, so the test covers both ends of what df shows as 2.0G.
+- **`secureboot` is the main name everywhere.** `nexus security` said
+  "see: nexus secure-boot", a second name that works; it now says
+  `nexus secureboot`, the name README and `nexus --help` use. The
+  `nexus help` page (guide.cpp) listed `secure-boot` as the main name;
+  it now lists `secureboot` and says `secure-boot` is the second name.
+  Both still run the same command. ctest `HintsNameRealCommands`
+  (+ self-test): every "see: nexus X" / "try: nexus X" in cli/src and
+  system/src, and every command `nexus help` lists in its column, uses
+  a name `nexus --help` lists. Checked: it failed on the old hint; the
+  self-test plants a made-up command, a hint with a second name and a
+  help-page line with one, and each fails.
+- **Add-ons line: not changed; the history log cannot say which
+  add-ons were chosen.** specs reads no record of `nexus setup`: it
+  shows "gaming" if NTSync is set up and "hosting" if `cockpit-bridge`
+  is on the PATH or /etc/containers/systemd has a nexus-*.container;
+  codecs, development, cybersecurity and the rest have no check, so
+  they never appear. The plan was to read what `nexus setup --apply`
+  wrote to root's log (/var/lib/nexus/transactions.log) and confirm
+  against what is layered. That log does not hold the add-on names: on
+  the image, setup writes one record, `Request: setup: <packages>`,
+  whose words are the resolved package names (install.cpp,
+  commandInstallLayered: `record.request = "setup: " + joined`, joined
+  from setup's `wanted` list); on dnf/apt, one record per package with
+  no "setup" at all; Flatpaks through `nexus app install`. Getting
+  "codecs" back from that would be guessing from packages again.
+  Proposed: setup also writes the chosen add-on names into the record,
+  and specs reads those from the machine log only and checks the
+  packages are still layered. Done in patch 158.
+- Verified: see the ctest line at the top; check-shell-quoting 0.
+  **Test needed** on the Acer: `nexus specs` in Konsole and on the
+  text console, the logo straight, nodes teal and lines white; /boot as
+  "0.5 / 1.9 GiB".
+- Note for merging: branch f45 is also at 0.2.25; whichever lands second
+  needs the next number.
 
 **Patch 156 (no version bump): the weekly image build retries the cosign download too.** By Claude, 1 Dec. Same one retry, 30 s later, as patch 155 gave installer-iso.yml; still only when the run signs. Verified: YAML parses; check-workflow-secrets, check-shell-quoting and pin-actions (dry run) report 0 problems. Not run: the workflow itself (GitHub only).
 
@@ -2492,7 +2667,7 @@ disk-password keymap fix (0.1.34 ISO, 5 Oct).
 ## Next
 
 **Fedora 45, Phase A (branch `f45`, 5 Dec, committed locally in two
-commits, not pushed, version NOT bumped: still 0.2.25).** `f45` was
+commits, not pushed; version bumped to 0.2.27 when main was merged in, patch 160).** `f45` was
 fast-forwarded to main's 478ae70 (README, Preview 4) first, so it
 carries that commit; README.md's "Fedora 44" line is "Fedora 45" on
 `f45` only. Items 1-5 of the proposal
