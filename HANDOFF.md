@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.26** (patches 1–158). **906 automated tests**: 901 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (6 Dec, on Pop!_OS, branch specs-fixes). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.26** (patches 1–159). **912 automated tests**: 907 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (6 Dec, on Pop!_OS, branch specs-fixes). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,49 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 159 (0.2.26, branch specs-fixes): add-ons already there are recorded; 0.2.25 reads the new log.** By Claude, 6 Dec.
+- **Already there.** On the Acer `nexus setup codecs` says "This machine
+  already is what you asked for", so --apply wrote no record and specs
+  said "not recorded" for good. Now, on the image, that case: without
+  --apply it says "Nothing to install. With --apply, Nexus records
+  codecs in this machine's history (...)"; with --apply it needs root
+  (else "Re-run with sudo", nothing changed), asks "Record codecs in
+  /var/lib/nexus/transactions.log (nothing is installed)? [y/N]" (-y:
+  no question), then writes one record -- `setup: codecs` ->
+  `nothing to install`, outcome `recorded`, no packages, the Add-on
+  lines -- and prints "recorded: codecs; nothing to install". The
+  packages recorded for each add-on are the ones that already satisfy
+  its requirements AND are layered on the running deployment (not
+  those from the image). specs counts `recorded` like `staged`. A no
+  changes nothing (the setup reminder and wallpaper are left too).
+  `nexus history` shows it as `setup: codecs -> nothing to install
+  [recorded]`.
+- **Rollback to 0.2.25.** 0.2.25's reader is kept byte for byte in
+  tests/legacy/0.2.25 (from 6dba76f; checksums in tests/legacy/README.md),
+  built with today's control_file.cpp (unchanged since 0.2.25) into
+  `read_log_0_2_25`, apart from nexus_system. ctest `LogReadByNexus0225`
+  writes a log with this version (an install, a setup with Add-on lines,
+  a `recorded` record, an interrupted setup with Add-on lines) and
+  requires 0.2.25 to read every field as expected, and exactly the same
+  as the same log with the Add-on lines deleted. Passed: 0.2.25 reads
+  records as "Key: value" stanzas and looks up only the keys it knows.
+  (0.2.25's `nexus history` shows the `recorded` row with that outcome.)
+- **CI `release` job** (tests.yml, `timeout-minutes: 30`): cancelled at
+  35m on main 3f9cc46 (5 Dec) and ad9f8fb (6 Dec), README-only commits
+  without add_on_record_test.cpp; GitHub no longer has those jobs' logs
+  (BlobNotFound). On 1 Dec whole runs took 22-26 min. The specs-fixes
+  run's release job was re-run 6 Dec 09:04; see the report for its
+  result. Timeout not changed.
+- Tests: `AddOnRecordTest.*` now 20 (+5: layered-only packages,
+  record and read back, the message, yes/no answers, -y); ctest
+  `LogReadByNexus0225`. Verified: ctest 912 tests, 907 passed,
+  5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.26-20261206-040822.log);
+  check-shell-quoting 0. **Test needed** on the Acer: `nexus setup
+  codecs` (the new line), `sudo nexus setup codecs --apply` (question,
+  answer n: nothing; again, y: "recorded: codecs; nothing to install"),
+  then `nexus specs` "Add-ons: codecs" and `nexus history` the new row.
 
 **Patch 158 (0.2.26, branch specs-fixes): `nexus specs` shows the add-ons `nexus setup` recorded, not guesses.** By Claude, 6 Dec. From the Acer ("Add-ons: hosting" with codecs, development and cybersecurity layered). Still 0.2.26: that version is not built or released anywhere yet, and "set up before 0.2.26" below is the wording asked for.
 - **Recorded.** `nexus setup --apply`, on the image, now writes two
@@ -61,7 +104,8 @@ Fedora versions: 43 44".
   is not recorded (nothing was layered for it). Flatpak parts (gaming,
   media, school) are not checked. An add-on set up but not yet started
   into (staged, no restart) is not shown until the restart. Setups from
-  before this change stay "not recorded" until setup is run again.
+  before this change stay "not recorded" until setup is run again
+  (patch 159: also when the add-ons are already there).
 - Tests: `AddOnRecordTest.*` (16): names recorded, package to add-on
   matching, names read back, a second setup adds to the first, only
   root's log counts, unfinished/failed setups ignored, odd names in the

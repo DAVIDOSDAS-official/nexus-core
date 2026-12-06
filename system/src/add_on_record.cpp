@@ -1,6 +1,8 @@
 #include <nexus/system/add_on_record.hpp>
 
 #include <algorithm>
+#include <istream>
+#include <ostream>
 #include <sstream>
 
 #include <nexus/system/process.hpp>
@@ -105,6 +107,52 @@ AddOnPackages addOnPackagesFor(
     return out;
 }
 
+AddOnPackages alreadyLayeredFor(
+    const std::map<std::string, std::set<std::string>>& requirements,
+    const std::vector<std::pair<std::string, std::string>>& satisfied,
+    const std::vector<std::string>& layered) {
+    const std::set<std::string> now(layered.begin(), layered.end());
+    std::vector<std::pair<std::string, std::string>> kept;
+    for (const auto& pair : satisfied) {
+        if (now.count(pair.second) != 0) {
+            kept.push_back(pair);
+        }
+    }
+    return addOnPackagesFor(requirements, kept);
+}
+
+TransactionRecord addOnsOnlyRecord(const AddOnPackages& addOns,
+                                   const std::string& when) {
+    TransactionRecord record;
+    record.when = when;
+    record.request = "setup: " + formatAddOnNames(addOns);
+    record.resolved = "nothing to install";
+    record.outcome = "recorded";
+    record.succeeded = true;
+    record.addOns = addOns;
+    return record;
+}
+
+std::string recordedNothingToInstall(const AddOnPackages& addOns) {
+    return "recorded: " + formatAddOnNames(addOns) + "; nothing to install";
+}
+
+bool confirmRecordOnly(const AddOnPackages& addOns, const std::string& log,
+                       bool assumeYes, std::istream& in, std::ostream& out) {
+    if (assumeYes) {
+        out << "\n-y given: recording " << formatAddOnNames(addOns)
+            << " in " << log << ".\n";
+        return true;
+    }
+    out << "\nRecord " << formatAddOnNames(addOns) << " in " << log
+        << " (nothing is installed)? [y/N] ";
+    std::string answer;
+    if (!std::getline(in, answer)) {
+        return false;
+    }
+    return answer == "y" || answer == "Y" || answer == "yes";
+}
+
 AddOnsSummary addOnsFromHistory(const std::vector<TransactionRecord>& records,
                                 const std::vector<std::string>& layered) {
     AddOnsSummary summary;
@@ -118,7 +166,8 @@ AddOnsSummary addOnsFromHistory(const std::vector<TransactionRecord>& records,
         // Finished and not refused or failed: rpm-ostree wrote the
         // deployment ("staged", with or without the note after it).
         if (record.outcome.rfind("staged", 0) != 0 &&
-            record.outcome.rfind("applied", 0) != 0) {
+            record.outcome.rfind("applied", 0) != 0 &&
+            record.outcome != "recorded") {
             continue;
         }
         for (const auto& [name, packages] : record.addOns) {
