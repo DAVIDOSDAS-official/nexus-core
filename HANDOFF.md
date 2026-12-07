@@ -70,6 +70,20 @@ Fedora versions: 43 44".
   noatime added to the list) all fail it); a ParserFuzz entry.
   ctest 932: 927 passed, 5 skipped, 0 failed, normal and sanitizer
   builds (0 sanitizer reports). Ledger F45-6.
+- **Image:** `localhost/nexus-os:f45-kde` rebuilt alone from 8bc2c4d
+  (`--target desktop`, NEXUS_PROFILE=kde), image ed04eb32bd1d,
+  `nexus 0.2.32 (8bc2c4d)` (f45-build-kde-0.2.32-20261207-145216.log).
+- **doctor in a throwaway container of that image: Passed.** / is an
+  overlay there; the VM's fstab, its kernel command line
+  (`rootflags=subvol=root`, bind-mounted over /proc/cmdline) and a
+  stand-in `rpm-ostree`. Report: the Root mount finding names
+  rootflags=subvol=root,compress=zstd:1, nothing changed (rpm-ostree
+  only asked `status`, by the update check). As a normal user,
+  --apply refuses. As root: `rpm-ostree kargs
+  --replace=rootflags=subvol=root,compress=zstd:1`, the / line
+  commented out with the note, /home and the rest unchanged, 644 root,
+  backup kept, undo printed. doctor again: no finding, "Nothing for
+  --apply to change".
 - **Not tested:** an install from a 0.2.32 ISO on btrfs (2-disk VM);
   `sudo nexus doctor --apply` on the existing btrfs VM and a restart
   (then `systemctl is-failed systemd-remount-fs` should say active,
