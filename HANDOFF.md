@@ -45,11 +45,20 @@ Fedora versions: 43 44".
   pointed at the partition `/dev/sda1` instead of the whole stick
   `/dev/sda`. The stick then had a GPT inside a partition and the
   machine stopped at a GRUB prompt. Writing to `/dev/sda` fixed it.
-- **Not reported, so not claimed:** which filesystem Automatic chose,
-  and what `/var/log/nexus-install-root-fstab.log` says. 0 failed
-  units means systemd-remount-fs did not fail, but F45-6 in the
-  security ledger stays Test needed until the fstab and the log are
-  read on a btrfs install.
+- **F45-6 (the / line fix) on real hardware: Passed** (David, 7 Dec,
+  same install). Automatic chose btrfs.
+  - `findmnt /sysroot`: `btrfs ro,relatime,seclabel,compress=zstd:1,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/root`,
+    so compression is on.
+  - `/proc/cmdline` ends `rootflags=subvol=root,compress=zstd:1 rw`.
+  - `/var/log/nexus-install-root-fstab.log`: "verdict: move --
+    compress=zstd:1", "set-kargs
+    --replace=rootflags=subvol=root,compress=zstd:1 -> 0", "fstab: /
+    line commented out".
+  - `systemctl --failed`: 0 (systemd-remount-fs included).
+  - The security ledger marks F45-6 Closed.
+- **Seen, not investigated:** `rhgb quiet` appears twice on the kernel
+  command line. The machine starts normally; the cause is not yet
+  known.
 
 **Patch 166 (0.2.32, branch f45): the / line in fstab on btrfs installs; image ID and layers in nexus-build.txt.** By Claude, 7 Dec. Committed locally, not pushed.
 - **Installer:** a new kickstart %post (log
