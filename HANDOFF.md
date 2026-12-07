@@ -74,6 +74,23 @@ Fedora versions: 43 44".
   (ctest-0.2.33-20261207-175910.log) and sanitizer
   (ctest-0.2.33-san-20261207-180433.log, 0 sanitizer reports).
   check-shell-quoting 0.
+- **Image (7 Dec, Pop!_OS + podman):** `localhost/nexus-os:f45-kde`
+  rebuilt alone from 22021b5 (image 92183d3645c3, `nexus 0.2.33
+  (22021b5)`, f45-build-kde-0.2.33-20261207-181335.log).
+- **doctor --apply in a throwaway container of that image: Passed**
+  (stand-in rpm-ostree; log
+  f45-doctor-apply-container-0.2.33-20261207-*.log). Report only:
+  finding shown, nothing changed, no kernel-argument change asked. A
+  normal user: refused. Kernel arguments refused: fstab back byte for
+  byte, "nothing is changed". --apply: rpm-ostree asked
+  `kargs --replace=rootflags=subvol=root,compress=zstd:1` only after
+  the / line was already commented out; fstab 644 root, backup equal
+  to the old file, no fstab.nexus-new left. `nexus history` shows
+  both runs with their undo and outcome ("failed, fstab put back",
+  "changed, restart to finish"). Second run: nothing to do.
+  `noatime,nofail` beside compress: moved. Options already on the
+  kernel command line: no warning. The exit code of the refused run
+  was not checked (the script piped it).
 - **Not tested:** `sudo nexus doctor --apply` on a real installed
   btrfs machine followed by a restart (the order change above is
   exactly what that test would show).
