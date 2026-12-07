@@ -163,6 +163,18 @@ add_test(NAME InstallerBootOptions
 add_test(NAME InstallerConfigFilledForLocalAndPublished
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-render-config-check.sh ${PROJECT_SOURCE_DIR})
 
+# Fedora 45 keeps its repo files in /usr/share/dnf5/repos.d; the ISO
+# builder reads only /etc/yum.repos.d, so it gets a helper image with
+# copies there (0.2.30, "There are no enabled repositories", 7 Dec).
+add_test(NAME InstallerBuilderFindsFedora45Repos
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-repos-check.sh ${PROJECT_SOURCE_DIR})
+
+# A failed builder stops build-installer.sh with an error instead of
+# leaving it waiting on the terminal (0.2.30, the hang of 7 Dec).
+add_test(NAME InstallerBuildStopsWhenBuilderFails
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-exit-check.sh ${PROJECT_SOURCE_DIR})
+set_tests_properties(InstallerBuildStopsWhenBuilderFails PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
 # nexus doctor names a network card with no driver and the firmware
 # file the kernel asked for (0.2.14, the Acer).
 add_test(NAME DoctorNetworkCard

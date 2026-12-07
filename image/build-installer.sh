@@ -209,6 +209,27 @@ mkdir -p "${OUTPUT}"
 echo "Handing the image to root's storage."
 podman save "${IMAGE}" | sudo podman load
 
+# The builder's helper (0.2.30). bootc-image-builder looks up the
+# installer's packages in the image's repository files, and its solver
+# (osbuild) reads only /etc/yum.repos.d; Fedora 45 keeps them in
+# /usr/share/dnf5/repos.d, and the build stopped with "There are no
+# enabled repositories" (7 Dec, Pop!_OS, f45-kde). No builder, pinned
+# or newer, reads the new place yet. So the builder gets, through its
+# own --build-container option, a copy of the image with the repo
+# files also in /etc. It is used only for that lookup: what is
+# installed is still ${IMAGE}, whose digest nexus-build.txt records.
+# Nothing in the Nexus image changes (its Count Me step is untouched).
+# Built locally, never pushed, removed after the build.
+BUILDROOT="localhost/nexus-iso-buildroot:$(echo "${IMAGE##*/}" | tr -c 'a-zA-Z0-9_.\n-' '_')"
+echo "Making the builder's helper (${BUILDROOT}): repository files in /etc."
+if ! podman build -q --build-arg "BASE=${IMAGE}" \
+        -t "${BUILDROOT}" -f "${ROOT}/image/installer/Containerfile.buildroot" \
+        "${ROOT}" > /dev/null \
+   || ! podman save "${BUILDROOT}" | sudo podman load > /dev/null; then
+    echo "Could not make the builder's helper image; nothing was built." >&2
+    exit 1
+fi
+
 echo
 echo "Building. This takes a while."
 echo
@@ -237,18 +258,30 @@ chmod 0644 "${RENDERED}"
 
 # A terminal only when there is one: CI has none, and -t without one
 # stops podman before it starts (installer-iso.yml, 0.1.81).
-TERMINAL=(-i)
-[ -t 0 ] && [ -t 1 ] && TERMINAL=(-it)
+#
+# Otherwise no -i and nothing to read (0.2.30): with the output piped
+# (`| tee log`) but the keyboard still a terminal, -i handed the
+# terminal to the builder, which never reads it; when the builder
+# failed (7 Dec) podman sat there waiting on it instead of returning,
+# and the build had to be stopped by hand.
+run_builder() {
+    sudo podman run --rm "$@" --privileged \
+        --security-opt label=type:unconfined_t \
+        -v "${OUTPUT}":/output \
+        -v "${RENDERED}":/config.toml:ro \
+        -v /var/lib/containers/storage:/var/lib/containers/storage \
+        "${BUILDER}" \
+        --type "${TYPE}" \
+        --rootfs ext4 \
+        --build-container "${BUILDROOT}" \
+        "${IMAGE}"
+}
 
-sudo podman run --rm "${TERMINAL[@]}" --privileged \
-    --security-opt label=type:unconfined_t \
-    -v "${OUTPUT}":/output \
-    -v "${RENDERED}":/config.toml:ro \
-    -v /var/lib/containers/storage:/var/lib/containers/storage \
-    "${BUILDER}" \
-    --type "${TYPE}" \
-    --rootfs ext4 \
-    "${IMAGE}"
+if [ -t 0 ] && [ -t 1 ]; then
+    run_builder -it
+else
+    run_builder < /dev/null
+fi
 
 STATUS=$?
 
@@ -488,6 +521,8 @@ MANIFEST="${OUTPUT}/nexus-build.txt"
     if [ "${IMAGE#localhost/}" != "${IMAGE}" ]; then
         echo "local test:     yes -- for a VM test only, do not publish"
     fi
+    echo "build helper:   ${BUILDROOT} (the image plus its repo files in"
+    echo "                /etc/yum.repos.d, for the builder's package lookup only)"
     echo "builder:        ${BUILDER}"
     echo "builder digest: $(sudo podman image inspect \
         --format '{{.Digest}}' "${BUILDER}" 2>/dev/null || echo unknown)"
@@ -520,6 +555,8 @@ if [ "${CLEAN:-yes}" = "yes" ]; then
     echo "Clearing the build's leftovers. CLEAN=no keeps them."
 
     sudo podman rmi "${IMAGE}" > /dev/null 2>&1 || true
+    sudo podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
+    podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
     sudo podman image prune -f > /dev/null 2>&1 || true
     podman image prune -f > /dev/null 2>&1 || true
     sudo rm -rf "${OUTPUT}.previous"

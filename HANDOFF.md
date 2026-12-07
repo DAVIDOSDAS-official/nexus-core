@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.29** (patches 1–162). **918 automated tests**: 913 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.30** (patches 1–163). **920 automated tests**: 915 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,80 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 163 (0.2.30, branch f45): the F45 ISO builder finds Fedora's repositories; a failed build stops instead of hanging.** By Claude, 7 Dec. Committed locally, not pushed.
+- Found: the local F45 ISO build (bb8034f, David, 7 Dec) stopped in
+  bootc-image-builder with "NoReposError: There are no enabled
+  repositories / cannot build manifest: cannot depsolve", then hung
+  until stopped by hand (log
+  ~/Documents/nexus-test-logs/f45-iso-kde-0.2.29-20261207-101450.log).
+- Cause, checked: the builder looks up the installer's packages in the
+  image's repo files, and osbuild's solver reads them only from
+  `<root>/etc/yum.repos.d` (osbuild/solver/dnf.py and dnf5.py). Fedora
+  45 moved them to `/usr/share/dnf5/repos.d`
+  (RelocateRpmRepoConfigsToUsr); in f45-kde `/etc/yum.repos.d` is
+  empty and the 11 files are in /usr/share. Same in the pinned builder
+  (image-builder 87.0.0, osbuild 193, built from bootc-image-builder
+  6b82cb7, 9 Nov), today's quay.io latest (b928804c..., osbuild 196)
+  and the nightly from osbuild main (ghcr.io bd0eda0d..., osbuild 197,
+  4 Dec), and in osbuild's main branch source. No upstream issue or
+  fix found. So no newer digest helps: the pin is unchanged.
+  (rpm-ostree had the same bug, Fedora bz 2519713, fixed in August;
+  that is why add-ons work on F45.)
+- Fix, without changing the Nexus image: the builder's own
+  `--build-container` option. In 87.0.0 (cmd/image-builder/
+  bib_legacy.go, manifestForLegacyISO) the build container is used
+  only as the root the solver runs in; the installed payload is still
+  the image named last. build-installer.sh builds
+  `localhost/nexus-iso-buildroot:<tag>` from
+  `image/installer/Containerfile.buildroot`: the image plus copies of
+  its .repo files in /etc (`image/installer/repos-for-builder.sh`,
+  which never overwrites a file already there and fails if no repo
+  file results). Built locally, handed to root's storage like the
+  image, never pushed, removed by CLEAN. nexus-build.txt names it.
+  Count Me: the copies are made from the image's files, which
+  nexus-countme-off already set to countme=0 (checked: none has
+  countme=1, all identical to /usr/share's); they exist only in the
+  helper, so nothing installed and no Count Me step changes.
+- Checked with the pinned builder's own solver
+  (`osbuild-depsolve-dnf`, unprivileged, no sudo), against the
+  repo/key files of f45-kde and of the helper: the image as it is
+  gives exactly "NoReposError ... no enabled repositories"; the helper
+  resolves 524 packages, anaconda/anaconda-core/anaconda-gui 45.30,
+  from fedora, updates and fedora-cisco-openh264.
+- The hang: with output piped (`| tee log`) but the keyboard a
+  terminal, the script gave `sudo podman run` `-i` (only "-it with a
+  terminal on both" was handled), which hands the terminal to the
+  builder; podman waits on it after the builder has exited. On the
+  Acer (terminal on both) and in CI (no terminal) this never came up.
+  Now: `-it` with a terminal on both, otherwise no `-i` and stdin
+  from /dev/null. The exact podman internals were not traced (running
+  the builder rootless to reproduce needed a privileged container and
+  was not done); the test reproduces the mechanism.
+- Tests: `InstallerBuilderFindsFedora45Repos` (F45 layout copied byte
+  for byte, same name in /etc kept, F44 layout untouched, nothing at
+  all refused, wiring), `InstallerBuildStopsWhenBuilderFails` (runs
+  build-installer.sh with stand-ins for sudo/podman/df/ISO tools in a
+  terminal made by script(1): piped output, terminal on both, no
+  terminal; each stops with "The build did not finish" and a non-zero
+  exit, the builder gets no -i unless both are terminals, the helper
+  is passed as --build-container with the image last; self-test: the
+  stand-in hangs on -i with a terminal. Run against 0.2.29's script it
+  fails: "did not finish within 60 seconds"). Skipped (77) without
+  script(1).
+- Verified: ctest 920, 915 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.30-20261207-111837.log); then
+  the sanitizer build: the same, no sanitizer reports
+  (ctest-0.2.30-san-20261207-112340.log); check-shell-quoting 0.
+- **Not run:** the ISO build (David's sudo). Not known yet: whether
+  the rest of the build (osbuild stages, anaconda on F45, branding,
+  the install.img step of patch 161) works on F45. installer-iso.yml
+  gets the same helper (no workflow change needed); not run in CI.
+- **Open (found here, not fixed):** the pinned skopeo digest
+  (`SKOPEO=quay.io/skopeo/stable@sha256:ed369b58...`) is gone from
+  quay.io ("manifest unknown"). Only the PULL=yes fallback, when
+  podman's download breaks off and the system has no skopeo with
+  --retry-times, uses it; local (PULL=no) and CI builds do not.
 
 **Patch 162 (0.2.29, branch f45): a local test ISO can be built again.** By Claude, 7 Dec. Committed locally, not pushed.
 - Found: `IMAGE=localhost/nexus-os:f45-kde PULL=no ./image/build-installer.sh`
