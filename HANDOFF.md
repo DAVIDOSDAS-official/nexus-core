@@ -31,6 +31,26 @@ releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
 
+**Patch 167 (no version change, branch f45): Phase D, real hardware (Asus): Passed.** Reported by David, 7 Dec; recorded by Claude. Notes only.
+- **ISO:** the 0.2.32 local test ISO (sha256 starts 2646a13e).
+- **Install:** fresh install, Installation Destination on Automatic
+  with "Free up space", encryption on.
+- **Secure Boot: enabled** (`mokutil`: SecureBoot enabled; the
+  firmware's factory keys had been restored first).
+- **`systemctl --failed`: 0 units.**
+- **`nexus doctor`: all ok.** Two warnings, both expected: no time
+  zone picked, and updates (the image is local, so there is nowhere
+  to check for updates).
+- **Not a Nexus bug:** the first USB write failed because `dd` was
+  pointed at the partition `/dev/sda1` instead of the whole stick
+  `/dev/sda`. The stick then had a GPT inside a partition and the
+  machine stopped at a GRUB prompt. Writing to `/dev/sda` fixed it.
+- **Not reported, so not claimed:** which filesystem Automatic chose,
+  and what `/var/log/nexus-install-root-fstab.log` says. 0 failed
+  units means systemd-remount-fs did not fail, but F45-6 in the
+  security ledger stays Test needed until the fstab and the log are
+  read on a btrfs install.
+
 **Patch 166 (0.2.32, branch f45): the / line in fstab on btrfs installs; image ID and layers in nexus-build.txt.** By Claude, 7 Dec. Committed locally, not pushed.
 - **Installer:** a new kickstart %post (log
   /var/log/nexus-install-root-fstab.log). When the / line has
