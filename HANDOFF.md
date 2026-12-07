@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 1 December 2026. Paste this at the start of a new session; it is
+Updated 7 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.32** (patches 1–166). **932 automated tests**: 927 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.33** (patches 1–168). **933 automated tests**: 928 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,53 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 168 (0.2.33, branch f45): fixes from the local code review of the branch.** By Claude, 7 Dec. Committed locally, not pushed. `/code-review` (local) read the whole branch against main; these are the findings David asked to fix.
+- **`sudo nexus doctor --apply` now writes /etc/fstab first, then the
+  kernel arguments.** Before, it changed the kernel arguments first.
+  rpm-ostree makes a new boot entry for them and may copy /etc into it
+  at that moment, so an fstab written afterwards could have stayed in
+  the old entry and the / line would be back after the restart. If the
+  kernel arguments cannot be changed, the old fstab is put back. A run
+  cut off between the two leaves the / line commented out with
+  compression still off, which is how the machine runs already, minus
+  the failed service.
+- **Planned from the saved kernel arguments** (`rpm-ostree kargs`),
+  the ones `--replace`/`--append` edit, not /proc/cmdline (this
+  start's, which differs after a rootflags= typed at the boot menu or
+  with an update waiting). If they cannot be read, --apply changes
+  nothing.
+- **fstab written safely:** the new file is forced to disk before it
+  is renamed over the old one, then /etc is synced, so a power cut
+  cannot leave an empty fstab; a failed chmod is no longer hidden.
+- **Recorded in `nexus history`**, with the undo command, in root's log.
+- **Mount flags no longer block the fix:** noatime, relatime, nodev,
+  nosuid, noexec, nofail, noauto, _netdev and the like count as
+  harmless (they are flags of the mount, set with mount_setattr, not
+  options the overlay sees), in system/root_fstab.cpp and in the
+  installer's %post alike. Before, `compress=zstd:1,noatime` was left
+  alone entirely. lazytime and sync stay off the list. Reasoned from
+  how libmount remounts, not tried on a machine.
+- **No false warning:** when every option on the / line is already on
+  the kernel command line, the remount passes; doctor no longer warns
+  (the installer still takes the line out, as upstream advises).
+- **--apply on a finding Nexus leaves alone** now says so, instead of
+  "there is none" right under the finding.
+- **ISO builder:** the helper image (a several-GB copy of the system
+  image) is removed on every exit, also when the build fails; before,
+  only a build that finished removed it. CLEAN=no keeps it.
+- **Tests:** `RootFstabTest.MountFlagsBesideBtrfsOptionsDoNotStopTheMove`
+  (new), option-list test widened; `InstallerMovesRootOptionsToKernelArgs`
+  gets a noatime,nofail case and now compares all three lists with the
+  C++; `InstallerBuildStopsWhenBuilderFails` gets case 8 (helper removed
+  from both storages on failure, kept with CLEAN=no). ctest 933: 928
+  passed, 5 skipped, 0 failed, normal
+  (ctest-0.2.33-20261207-175910.log) and sanitizer
+  (ctest-0.2.33-san-20261207-180433.log, 0 sanitizer reports).
+  check-shell-quoting 0.
+- **Not tested:** `sudo nexus doctor --apply` on a real installed
+  btrfs machine followed by a restart (the order change above is
+  exactly what that test would show).
 
 **Patch 167 (no version change, branch f45): Phase D, real hardware (Asus): Passed.** Reported by David, 7 Dec; recorded by Claude. Notes only.
 - **ISO:** the 0.2.32 local test ISO (sha256 starts 2646a13e).

@@ -25,9 +25,12 @@ namespace nexus::system {
 // applies the same rules; tests/installer-root-fstab-check.sh checks
 // the two lists below match it.
 
-// Options that need nothing: they are either VFS flags the overlay
-// accepts on remount or instructions for systemd, not the filesystem.
-//     ro rw defaults x-*
+// Options that need nothing: they are either flags of the mount the
+// overlay accepts on remount or instructions for mount and systemd, not
+// the filesystem.
+//     ro rw defaults x-* and, from 0.2.33, the atime flags, nodev/dev,
+//     nosuid/suid, noexec/exec, nofail, auto/noauto, _netdev, user,
+//     nouser, users, owner, group
 bool rootOptionIsGeneric(const std::string& option);
 
 // The btrfs options Nexus moves to rootflags=. Only these: a key the
@@ -42,7 +45,9 @@ enum class RootFstabVerdict {
     Fine,            // a / line with only generic options
     Move,            // options to move; newFstab and rootflags filled
     AlreadyThere,    // every option is already in rootflags=; only the
-                     // fstab line goes (newFstab filled)
+                     // fstab line goes (newFstab filled). The remount
+                     // does not fail, so doctor does not report it
+                     // (0.2.33); the installer still takes the line out.
     Leave            // something Nexus will not change; reason says what
 };
 

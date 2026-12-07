@@ -61,9 +61,25 @@ RootFstabPlan leave(RootFstabPlan plan, std::string reason) {
 
 }  // namespace
 
+// 0.2.33, code review of 0.2.32: noatime, nofail and the like made the
+// whole line "leave", so compression was never moved and doctor warned
+// about lines that do not fail. They are flags of the mount itself
+// (libmount sets them with mount_setattr, not fsconfig, so the overlay
+// never sees them) or instructions for mount and systemd only. Taking
+// the / line out loses nothing: they only ever reached the overlay,
+// never the btrfs mount at /sysroot. lazytime, sync and the like are
+// filesystem flags and stay off this list.
 bool rootOptionIsGeneric(const std::string& option) {
-    return option == "ro" || option == "rw" || option == "defaults" ||
-           option.rfind("x-", 0) == 0;
+    static const char* const generic[] = {
+        "ro", "rw", "defaults", "noatime", "atime", "relatime",
+        "norelatime", "strictatime", "nostrictatime", "nodiratime",
+        "diratime", "nodev", "dev", "nosuid", "suid", "noexec", "exec",
+        "nofail", "auto", "noauto", "_netdev", "user", "nouser", "users",
+        "owner", "group"};
+    for (const char* name : generic) {
+        if (option == name) return true;
+    }
+    return option.rfind("x-", 0) == 0;
 }
 
 bool rootOptionCanMove(const std::string& option) {

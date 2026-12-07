@@ -869,8 +869,15 @@ KEYED = ["subvol", "subvolid", "compress", "compress-force", "discard",
 SAFE = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:/=")
 
 
+GENERIC = ["ro", "rw", "defaults", "noatime", "atime", "relatime",
+           "norelatime", "strictatime", "nostrictatime", "nodiratime",
+           "diratime", "nodev", "dev", "nosuid", "suid", "noexec", "exec",
+           "nofail", "auto", "noauto", "_netdev", "user", "nouser", "users",
+           "owner", "group"]
+
+
 def generic(option):
-    return option in ("ro", "rw", "defaults") or option.startswith("x-")
+    return option in GENERIC or option.startswith("x-")
 
 
 def can_move(option):

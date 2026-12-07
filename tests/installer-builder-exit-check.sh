@@ -5,6 +5,8 @@
 #
 #     tests/installer-builder-exit-check.sh <source dir>
 #
+# 0.2.33: case 8, the helper image is removed when the build fails.
+#
 # 0.2.31: also the AppArmor branch (cases 4-6): the builder's own
 # profile is loaded only where bwrap-userns-restrict is, and removed
 # after the build even when it fails.
@@ -64,6 +66,7 @@ case "$1" in
     save) echo saved; exit 0 ;;
     load) cat > /dev/null; exit 0 ;;
     build) echo "build $*" >> "${log}"; exit 0 ;;
+    rmi) echo "$*" >> "${log}"; exit 0 ;;
     run)
         if printf '%s\n' "$@" | grep -qx -- '--type'; then
             printf '%s\n' "$@" > "${log}.builder-args"
@@ -108,7 +111,7 @@ run_case() {
     rm -f "${WORK}/${name}".*
     export STUB_LOG="${WORK}/${name}.calls"
     export PATH="${STUB}:${PATH}" OUTPUT="${WORK}/${name}-output" \
-        IMAGE=localhost/nexus-os:test PULL=no CLEAN=no PROFILE=kde \
+        IMAGE=localhost/nexus-os:test PULL=no CLEAN="${CASE_CLEAN:-no}" PROFILE=kde \
         NEXUS_APPARMOR_POLICY="${AA_POLICY:-${WORK}/aa-none}"
     case "${how}" in
         piped)    # keyboard a terminal, output piped: the 7 Dec case
@@ -255,6 +258,24 @@ if [ "${order}" = "apparmor_parser -r image/apparmor/nexus-iso-builder;builder;a
     pass "stopped during the build: the profile is removed on the way out"
 else
     fail "stopped during the build: order was ${order}"
+fi
+
+# 8. 0.2.33, code review: the helper image (a copy of the system image,
+#    several GB) is removed when the build fails, from both storages;
+#    CLEAN=no keeps it.
+CASE_CLEAN=yes run_case clean none
+if check_stopped clean "failed build, CLEAN=yes"; then
+    if [ "$(grep -c '^rmi localhost/nexus-iso-buildroot:' "${WORK}/clean.calls")" = 2 ] \
+            && grep -q "Removing the builder's helper image" "${WORK}/clean.log"; then
+        pass "failed build: the helper image is removed (root's and the user's copy)"
+    else
+        fail "failed build: helper image not removed: $(grep '^rmi' "${WORK}/clean.calls" | tr '\n' ';')"
+    fi
+fi
+if grep -q '^rmi localhost/nexus-iso-buildroot:' "${WORK}/ci.calls" 2>/dev/null; then
+    fail "failed build, CLEAN=no: the helper image was removed anyway"
+else
+    pass "failed build, CLEAN=no: the helper image is kept"
 fi
 
 if [ "${failures}" -ne 0 ]; then

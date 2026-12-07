@@ -21,7 +21,7 @@
 #   - ostree fails: fstab unchanged;
 #   - subvol not on the kernel command line, an option off the list,
 #     two boot entries that differ: nothing changed;
-# and that the %post's two option lists are system/root_fstab.cpp's.
+# and that the %post's three option lists are system/root_fstab.cpp's.
 set -uo pipefail
 
 SRC="${1:?source dir}"
@@ -145,17 +145,26 @@ else
     fail "ostree fails: fstab changed anyway"
 fi
 
+# 5b. Mount flags beside the btrfs options (0.2.33): still moved.
+run flags 'UUID=30c8 / btrfs subvol=root,compress=zstd:1,noatime,nofail 0 0' "${ARGS}"
+if [ "$(cat "${WORK}/flags/ostree.log")" = "admin instutil set-kargs --merge --replace=rootflags=subvol=root,compress=zstd:1" ] \
+   && ! grep -q '^UUID=30c8 / ' "${WORK}/flags/fstab"; then
+    pass "noatime,nofail beside compress: compress moved, / line out"
+else
+    fail "noatime,nofail beside compress: ostree was asked: $(cat "${WORK}/flags/ostree.log")"
+fi
+
 # 6. Left alone.
 run nosubvol "${BTRFS}" 'root=UUID=30c8 rw'
 unchanged nosubvol "subvol not on the kernel command line"
-run offlist 'UUID=30c8 / btrfs subvol=root,noatime,compress=zstd:1 0 0' "${ARGS}"
-unchanged offlist "an option off the list (noatime)"
+run offlist 'UUID=30c8 / btrfs subvol=root,nodatacow,compress=zstd:1 0 0' "${ARGS}"
+unchanged offlist "an option off the list (nodatacow)"
 run twoentries "${BTRFS}" "${ARGS}" "${ARGS} extra=1"
 unchanged twoentries "two boot entries that differ"
 
 # 7. The same lists as the C++.
 cpp_list() {  # bare|keyed
-    sed -n "/const $1\[\] = {/,/};/p" "${CPP}" | grep -o '"[a-z_-]*"' | tr -d '"' | sort | tr '\n' ' '
+    sed -n "/const $1\[\] = {/,/};/p" "${CPP}" | grep -o '"[a-z_-]*"' | tr -d '"' | LC_ALL=C sort | tr '\n' ' '
 }
 py_list() {
     python3 -c "
@@ -167,10 +176,11 @@ for node in tree.body:
 " "${WORK}/post.py" "$1"
 }
 if [ -n "$(cpp_list bare)" ] && [ "$(cpp_list bare)" = "$(py_list BARE)" ] \
-   && [ -n "$(cpp_list keyed)" ] && [ "$(cpp_list keyed)" = "$(py_list KEYED)" ]; then
+   && [ -n "$(cpp_list keyed)" ] && [ "$(cpp_list keyed)" = "$(py_list KEYED)" ] \
+   && [ -n "$(cpp_list generic)" ] && [ "$(cpp_list generic)" = "$(py_list GENERIC)" ]; then
     pass "the %post's option lists are system/root_fstab.cpp's"
 else
-    fail "option lists differ: C++ [$(cpp_list bare)| $(cpp_list keyed)] vs %post [$(py_list BARE)| $(py_list KEYED)]"
+    fail "option lists differ: C++ [$(cpp_list bare)| $(cpp_list keyed)| $(cpp_list generic)] vs %post [$(py_list BARE)| $(py_list KEYED)| $(py_list GENERIC)]"
 fi
 
 exit "${FAILED}"

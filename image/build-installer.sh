@@ -219,9 +219,26 @@ podman save "${IMAGE}" | sudo podman load
 # files also in /etc. It is used only for that lookup: what is
 # installed is still ${IMAGE}, whose digest nexus-build.txt records.
 # Nothing in the Nexus image changes (its Count Me step is untouched).
-# Built locally, never pushed, removed after the build.
+# Built locally, never pushed, removed after the build -- also when
+# the build fails or stops early (0.2.33, code review of 0.2.32: every
+# `exit 1` after this point left both copies, several GB each, behind).
+# CLEAN=no keeps it, as it keeps everything else.
 BUILDROOT="localhost/nexus-iso-buildroot:$(echo "${IMAGE##*/}" | tr -c 'a-zA-Z0-9_.\n-' '_')"
+BUILDROOT_MADE=no
+APPARMOR_LOADED=no
+on_exit() {
+    if [ "${APPARMOR_LOADED}" = yes ]; then
+        remove_builder_profile
+    fi
+    if [ "${BUILDROOT_MADE}" = yes ] && [ "${CLEAN:-yes}" = yes ]; then
+        echo "Removing the builder's helper image (${BUILDROOT})."
+        sudo podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
+        podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
+    fi
+}
+trap on_exit EXIT
 echo "Making the builder's helper (${BUILDROOT}): repository files in /etc."
+BUILDROOT_MADE=yes
 if ! podman build -q --build-arg "BASE=${IMAGE}" \
         -t "${BUILDROOT}" -f "${ROOT}/image/installer/Containerfile.buildroot" \
         "${ROOT}" > /dev/null \
@@ -306,7 +323,7 @@ if bash "${AARMOR}" needed; then
         echo "Could not load the builder's AppArmor profile; nothing was built." >&2
         exit 1
     fi
-    trap remove_builder_profile EXIT
+    APPARMOR_LOADED=yes
     APPARMOR_OPT=(--security-opt "apparmor=$(bash "${AARMOR}" name)")
 fi
 
@@ -318,8 +335,8 @@ fi
 
 STATUS=$?
 
-if [ "${#APPARMOR_OPT[@]}" -gt 0 ]; then
-    trap - EXIT
+if [ "${APPARMOR_LOADED}" = yes ]; then
+    APPARMOR_LOADED=no
     remove_builder_profile
 fi
 
@@ -621,6 +638,7 @@ if [ "${CLEAN:-yes}" = "yes" ]; then
     sudo podman rmi "${IMAGE}" > /dev/null 2>&1 || true
     sudo podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
     podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
+    BUILDROOT_MADE=no
     sudo podman image prune -f > /dev/null 2>&1 || true
     podman image prune -f > /dev/null 2>&1 || true
     sudo rm -rf "${OUTPUT}.previous"

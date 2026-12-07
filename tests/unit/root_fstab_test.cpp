@@ -110,7 +110,7 @@ TEST(RootFstabTest, ConflictingValueIsLeft) {
 // A key the kernel does not know in rootflags= stops the machine from
 // starting: anything off the list is left for a person.
 TEST(RootFstabTest, UnknownOrNonBtrfsOptionsAreLeft) {
-    EXPECT_EQ(planRootFstab("UUID=1 / btrfs subvol=root,noatime 0 0\n",
+    EXPECT_EQ(planRootFstab("UUID=1 / btrfs subvol=root,nodatacow 0 0\n",
                             "rootflags=subvol=root", "d").verdict,
               RootFstabVerdict::Leave);
     EXPECT_EQ(planRootFstab("UUID=1 / xfs inode64 0 0\n", "", "d").verdict,
@@ -141,17 +141,37 @@ TEST(RootFstabTest, OddInputIsLeftNotRewritten) {
 }
 
 TEST(RootFstabTest, OptionLists) {
-    for (const char* generic : {"ro", "rw", "defaults", "x-systemd.device-timeout=0"}) {
+    for (const char* generic : {"ro", "rw", "defaults", "x-systemd.device-timeout=0",
+                                "noatime", "relatime", "nodev", "nosuid",
+                                "noexec", "nofail", "noauto", "_netdev"}) {
         EXPECT_TRUE(rootOptionIsGeneric(generic)) << generic;
     }
     EXPECT_FALSE(rootOptionIsGeneric("compress=zstd:1"));
+    EXPECT_FALSE(rootOptionIsGeneric("lazytime"));
+    EXPECT_FALSE(rootOptionIsGeneric("sync"));
     for (const char* moves : {"subvol=root", "compress=zstd:1", "compress",
                               "compress-force=zstd", "ssd", "discard=async",
                               "space_cache=v2", "commit=120", "autodefrag"}) {
         EXPECT_TRUE(rootOptionCanMove(moves)) << moves;
     }
-    for (const char* stays : {"noatime", "subvol=", "user_subvol_rm_allowed",
+    for (const char* stays : {"lazytime", "subvol=", "user_subvol_rm_allowed",
                               "nodatacow", "inode64"}) {
         EXPECT_FALSE(rootOptionCanMove(stays)) << stays;
     }
+}
+
+// 0.2.33, code review: mount flags beside the btrfs options no longer
+// stop the move, and on a line of their own they are not reported.
+TEST(RootFstabTest, MountFlagsBesideBtrfsOptionsDoNotStopTheMove) {
+    const auto plan = planRootFstab(
+        "UUID=30c8 / btrfs subvol=root,compress=zstd:1,noatime,nofail 0 0\n",
+        kBtrfsArgs, "2026-12-07");
+    ASSERT_EQ(plan.verdict, RootFstabVerdict::Move) << plan.reason;
+    EXPECT_EQ(plan.rootflags, "subvol=root,compress=zstd:1");
+    ASSERT_EQ(plan.moving.size(), 1u);
+    EXPECT_EQ(plan.moving[0], "compress=zstd:1");
+
+    EXPECT_EQ(planRootFstab("UUID=1 / xfs defaults,noatime,nodev 0 0\n", "",
+                            "d").verdict,
+              RootFstabVerdict::Fine);
 }
