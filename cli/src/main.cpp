@@ -37,7 +37,7 @@ void printUsage() {
         << "    nexus image <profile>\n"
         << "    nexus plan <capability>\n"
         << "    nexus remove <component> [--apply] [--yes | -y]\n"
-        << "    nexus doctor\n"
+        << "    nexus doctor [--apply]   what is wrong; --apply fixes the / line in fstab\n"
         << "    nexus history\n"
         << "    nexus largest [count] [--unused]\n"
         << "    nexus vpn [check]        is a VPN carrying traffic; DNS and IPv6 leaks; kill switch\n"
@@ -1294,7 +1294,7 @@ int main(int argc, char** argv) {
 
             return commandDoctor(
                 result, installed, hardware, encryption, roots,
-                havePackages, protectedIds);
+                havePackages, protectedIds, apply);
         }
 
         if (command == "vpn") {

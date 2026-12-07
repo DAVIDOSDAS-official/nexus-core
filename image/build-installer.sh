@@ -552,6 +552,32 @@ MANIFEST="${OUTPUT}/nexus-build.txt"
     echo "image:          ${IMAGE}"
     echo "image digest:   $(podman image inspect --format '{{.Digest}}' \
         "${IMAGE}" 2>/dev/null || echo unknown)"
+    # 0.2.32: the digest above is of the manifest in this user's
+    # storage. The image is packed again on its way into the ISO (save
+    # | sudo load, then the builder's copy, with its layers compressed
+    # again), and each packing writes a new manifest: the installed
+    # system's digest differed (7 Dec, 75f122a5 vs 5079dc8f) with the
+    # same files. The image ID (the digest of its configuration) and
+    # the layers' diff_ids (digests of their uncompressed content) do
+    # not change with packing; compare those. On the installed system:
+    #   sudo ostree container image list --repo=/ostree/repo
+    #   sudo ostree container image metadata --repo=/ostree/repo --config <ref> \
+    #     | python3 -c 'import json,sys; print(*json.load(sys.stdin)["rootfs"]["diff_ids"], sep=chr(10))' \
+    #     | sha256sum
+    # gives the "layers sha256" below.
+    echo "image id:       $(podman image inspect --format '{{.Id}}' \
+        "${IMAGE}" 2>/dev/null || echo unknown)"
+    LAYERS="$(podman image inspect \
+        --format '{{range .RootFS.Layers}}{{println .}}{{end}}' \
+        "${IMAGE}" 2>/dev/null)"
+    if [ -n "${LAYERS}" ]; then
+        echo "layers:         $(printf '%s\n' "${LAYERS}" | grep -c .)"
+        echo "layers sha256:  $(printf '%s\n' "${LAYERS}" | sha256sum | cut -d' ' -f1)"
+        echo "layer diff_ids:"
+        printf '%s\n' "${LAYERS}" | sed 's/^/    /'
+    else
+        echo "layers:         unknown"
+    fi
     echo "nexus version:  $(podman run --rm "${IMAGE}" \
         nexus --version 2>/dev/null || echo unknown)"
     # 0.2.29: said in the file that travels with the ISO, not only on

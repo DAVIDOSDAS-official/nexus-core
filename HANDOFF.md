@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.31** (patches 1–164). **921 automated tests**: 916 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.32** (patches 1–166). **932 automated tests**: 927 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,105 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 166 (0.2.32, branch f45): the / line in fstab on btrfs installs; image ID and layers in nexus-build.txt.** By Claude, 7 Dec. Committed locally, not pushed.
+- **Installer:** a new kickstart %post (log
+  /var/log/nexus-install-root-fstab.log). When the / line has
+  filesystem options beyond ro/rw/defaults/x-* and they are btrfs
+  options on a fixed list, it moves them to rootflags= (`ostree admin
+  instutil set-kargs --merge --replace=` or `--append=`) and then
+  comments the / line out with a dated note. The subvolume must
+  already be what the kernel mounts. Anything else (xfs, no / line,
+  an option off the list, a conflict, two differing boot entries) is
+  left as it is and logged. fstab changes only if the kernel
+  arguments did.
+- **Installed machines:** `nexus doctor` shows a "Root mount" finding
+  where / is an overlay (composefs) and the / line has such options,
+  naming the new rootflags=. `sudo nexus doctor --apply` (new; it
+  fixes only this) runs `rpm-ostree kargs`, then writes /etc/fstab
+  whole with the old one kept as /etc/fstab.before-nexus-<time>, and
+  prints the undo command. It takes effect at the next start; the
+  previous boot entry stays in the menu. Without --apply nothing
+  changes. The rules are in system/root_fstab.cpp; the %post has the
+  same rules in Python.
+- **nexus-build.txt:** also the image ID (config digest), the number
+  of layers, a sha256 of the layer diff_id list, and the list itself.
+  These survive re-packing, unlike the manifest digest (patch 165).
+  The comment in build-installer.sh gives the commands that read the
+  same values on the installed system.
+- **Patch 165 corrected:** anaconda-46.6 is in Fedora 46, the
+  development release (F45 shipped 3 Nov), not a released Fedora;
+  what 46.6 writes and whether F45 gets it are not known.
+- **Tests:** `RootFstabTest.*` (10 unit tests: the VM's btrfs fstab
+  moves compress=zstd:1 and leaves /home; xfs fine; no / line;
+  already in rootflags=; append; subvol not on the command line;
+  conflict; off-list options; odd input; the lists);
+  `InstallerMovesRootOptionsToKernelArgs` (runs the %post, taken from
+  the parsed TOML, on fake fstabs and boot entries with a stub
+  `ostree`: 10 checks; broken copies of the %post (ostree failure
+  ignored, subvol check removed, compress treated as generic,
+  noatime added to the list) all fail it); a ParserFuzz entry.
+  ctest 932: 927 passed, 5 skipped, 0 failed, normal and sanitizer
+  builds (0 sanitizer reports). Ledger F45-6.
+- **Not tested:** an install from a 0.2.32 ISO on btrfs (2-disk VM);
+  `sudo nexus doctor --apply` on the existing btrfs VM and a restart
+  (then `systemctl is-failed systemd-remount-fs` should say active,
+  and `findmnt -no OPTIONS /sysroot` should show compress=zstd:1);
+  the VM-side layer check.
+
+**Patch 165 (no version change, branch f45): first F45 install from the local ISO; systemd-remount-fs fails on btrfs installs.** By Claude, 7 Dec. Notes only; the fix is patch 166.
+- **Passed** (David, VM, 2 disks, ISO from the 0.2.31 tooling, image
+  ce523b1): installs encrypted (LUKS2 on vda3, vdb untouched);
+  "Encrypt my data" ticked on arrival; the installer waited for Begin
+  Installation; /etc/yum.repos.d empty (the builder's helper is not
+  what got installed); 0.2.28 (ce523b1), VERSION 45.
+- **Failed:** systemd-remount-fs.service, "mount: /: fsconfig() failed:
+  overlay: No changes allowed in reconfigure". The / line Anaconda
+  45.30 wrote: `UUID=… / btrfs subvol=root,compress=zstd:1,ro,…`.
+  The upgraded VM (Preview 4 / F44, rebased to F45) has 0 failed units.
+- **Cause** (accepted by David from the error and upstream, without the VM test): / is a composefs overlay (on since
+  Fedora 42), so systemd-remount-fs remounts the overlay with the
+  fstab options. A btrfs-only option that is not already on the kernel
+  command line (here compress=zstd:1; subvol=root is in rootflags=)
+  goes to the overlay through fsconfig(), which refuses it. `ro` alone
+  passes. Known upstream: rhbz 2348934 (closed 26 Nov 2026 as a
+  duplicate of 2332319). 2332319 ("Switch from /etc/fstab to root=
+  and rootflags=") is closed with "Fixed In Version:
+  anaconda-46.6-1.fc46"; its Bodhi update FEDORA-2026-e94868f585 was
+  pushed on 11 Nov 2026 to Fedora 46, which is the development release
+  (Fedora 45 came out on 3 Nov), not a released Fedora. Not known: what
+  46.6 writes exactly (the bug does not say), and whether Fedora 45
+  gets it; F45's Anaconda is 45.30 and has the old behaviour. Ravier,
+  26 Nov: "Existing systems will not be automatically fixed". Side effect: compression on / (and /var) is
+  not on, because the remount that would set it fails.
+- **Why only this VM:** with 2 disks, Nexus's %pre leaves the disk to
+  the Installation Destination screen, and Anaconda's own default is
+  btrfs with compress=zstd:1. With one disk the kickstart says
+  `autopart --type=lvm` (xfs, no btrfs options), and next to another
+  system it is xfs too. So it is the disk layout, not F44 vs F45: an
+  F44 btrfs install has the same / line and should fail the same way.
+  Existing machines upgrading to F45 are hit only if they were
+  installed on btrfs through that screen. To confirm in both VMs:
+  `cat /etc/fstab; cat /proc/cmdline; findmnt -no FSTYPE,OPTIONS /sysroot; systemctl is-failed systemd-remount-fs`.
+- **Proposed fix (done in patch 166):** a kickstart %post that, only
+  when the / line has filesystem options beyond ro/rw/defaults/x-*,
+  moves them into rootflags= (`ostree admin instutil set-kargs
+  --merge --replace=rootflags=…`, the call the keymap %post already
+  makes) and comments out the / line with a dated note, following
+  the upstream advice in 2332319. Test: run the %post on fake fstabs with a stub `ostree`
+  (btrfs line moved, xfs/LVM line untouched, no / line untouched).
+  Existing machines: a `nexus doctor` finding with the same change
+  behind `--apply`, never automatic.
+- **Digest mismatch explained:** installed 75f122a5… vs
+  nexus-build.txt 5079dc8f…. nexus-build.txt records the manifest
+  digest of the image in the user's podman storage. The image is then
+  re-packed twice: `podman save | sudo podman load` into root's
+  storage, and the builder's copy into the ISO (layers compressed
+  again). Each writes a new manifest, so a new digest; the files
+  inside (the layers' content, diff_ids) are the same. Proposed: also
+  record the image ID (config digest) and layer diff_ids in
+  nexus-build.txt, which survive re-packing (done in patch 166). The
+  re-packing explanation itself is not verified on the VM yet.
 
 **Patch 164 (0.2.31, branch f45): the ISO builder gets its own AppArmor profile on Pop!_OS 26.04.** By Claude, 7 Dec. Committed locally, not pushed.
 - Found: the F45 ISO build (a4b98b1) got past the package lookup and

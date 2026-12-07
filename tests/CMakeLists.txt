@@ -68,6 +68,7 @@ add_executable(component_test
     unit/checked_plan_size_test.cpp
     unit/leftovers_test.cpp
     unit/add_on_record_test.cpp
+    unit/root_fstab_test.cpp
 )
 
 # add_on_choices_test reads the real profiles and aliases (0.2.18).
@@ -181,6 +182,12 @@ set_tests_properties(InstallerBuildStopsWhenBuilderFails PROPERTIES SKIP_RETURN_
 # denied" on Pop!_OS 26.04, 7 Dec).
 add_test(NAME InstallerBuilderAppArmorOnlyWhereBwrapIsRestricted
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-apparmor-check.sh ${PROJECT_SOURCE_DIR})
+
+# The installer moves btrfs options off the / line to rootflags= and
+# comments the line out; xfs and no / line are left alone (0.2.32,
+# systemd-remount-fs failed on the first F45 install, 7 Dec).
+add_test(NAME InstallerMovesRootOptionsToKernelArgs
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-root-fstab-check.sh ${PROJECT_SOURCE_DIR})
 
 # nexus doctor names a network card with no driver and the firmware
 # file the kernel asked for (0.2.14, the Acer).

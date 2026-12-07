@@ -50,6 +50,7 @@ add_library(nexus_system
     src/pins.cpp
     src/site_copy.cpp
     src/leftovers.cpp
+    src/root_fstab.cpp
 )
 
 target_include_directories(nexus_system
