@@ -89,8 +89,9 @@ Fedora versions: 43 44".
   both runs with their undo and outcome ("failed, fstab put back",
   "changed, restart to finish"). Second run: nothing to do.
   `noatime,nofail` beside compress: moved. Options already on the
-  kernel command line: no warning. The exit code of the refused run
-  was not checked (the script piped it).
+  kernel command line: no warning. Exit code when the kernel-argument
+  change fails, captured directly (`$?`, no pipe): **1**, with fstab
+  identical to before (f45-doctor-apply-exitcode-0.2.33-20261207-183252.log).
 - **Not tested:** `sudo nexus doctor --apply` on a real installed
   btrfs machine followed by a restart (the order change above is
   exactly what that test would show).
