@@ -61,10 +61,13 @@ enable = [
 # origin would otherwise say ostree-unverified-registry: -- checking
 # where an update came from but not who made it. bootc switch
 # --mutate-in-place is meant for exactly this: it rewrites the origin
-# without pulling anything. @NEXUS_IMAGE@ is filled in by
-# image/build-installer.sh with the image the ISO is built from; see
-# image/signing/README.md. --erroronfail: an install that cannot
+# without pulling anything. Its placeholder is filled in by
+# image/installer/render-config.sh with the image the ISO is built
+# from; for a localhost image (a VM test ISO) this %post is left out.
+# See image/signing/README.md. --erroronfail: an install that cannot
 # enforce signatures should stop rather than finish quietly without.
+# (0.2.29: the placeholder is not written out in this comment, or a
+# localhost build finds it here and refuses.)
 #
 # ostreecontainer is not here. The builder writes that line itself and
 # it is the one part of the installation a custom kickstart cannot

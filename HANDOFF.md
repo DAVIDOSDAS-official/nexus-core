@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.28** (patches 1–161). **917 automated tests**: 912 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (6 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.29** (patches 1–162). **918 automated tests**: 913 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,42 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 162 (0.2.29, branch f45): a local test ISO can be built again.** By Claude, 7 Dec. Committed locally, not pushed.
+- Found: `IMAGE=localhost/nexus-os:f45-kde PULL=no ./image/build-installer.sh`
+  (David, 7 Dec, at 7f32b65) stopped with "The installer config still
+  has a placeholder; refusing." The placeholder is `@NEXUS_IMAGE@` in
+  image/config-installer.toml: the CI build (installer-iso.yml, a
+  verified ghcr.io image) fills it with the image name in the %post
+  that makes installs require signed updates. For a localhost image
+  the script instead ran `sed '/^%post/,/^%end/d'`, which (a) left the
+  placeholder in a comment near the top of the file, so the check
+  refused every local build since 0.1.8, and (b) would have deleted
+  every %post (hostname, keyboard, the nochroot one), so a VM test of
+  that ISO would not have tested what users get.
+- Fix: `image/installer/render-config.sh` fills the config. Published
+  image: placeholder replaced, and the signing %post must name the
+  image (refused otherwise, as before). Local image: only the %post
+  block that names the placeholder is left out, every other block
+  kept; refused if there is not exactly one such block, if a %post has
+  no %end, or if a placeholder is left anywhere. An image name with
+  anything but letters, digits and `._/:@-` is refused. The comment no
+  longer spells out the placeholder. build-installer.sh says "This ISO
+  is for a VM test only. Do not publish it." and nexus-build.txt gets
+  "local test: yes -- for a VM test only, do not publish".
+- Test `InstallerConfigFilledForLocalAndPublished` on the real config:
+  local removes exactly the 3 signing lines; published changes exactly
+  the bootc switch line; qcow2 config unchanged; 8 refusals write
+  nothing; self-test: the old sed's output fails. Both renders parse
+  as TOML. docs/SECURITY-LEDGER.md P5-3.
+- Verified: ctest 918, 913 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.29-20261207-083656.log); then
+  the sanitizer build: the same, no sanitizer reports
+  (ctest-0.2.29-san-20261207-084158.log); check-shell-quoting 0.
+- **Not run:** the ISO build itself (needs David's sudo). The images
+  were not rebuilt: nothing in them changed (f45-kde c72e719d0b5b
+  still reports 0.2.28 (ce523b1), which is right for the ISO test).
+  Everything under patch 161's "Not verified" still stands.
 
 **Patch 161 (0.2.28, branch f45): installer: "Encrypt my data" ticked by default; it waits for "Begin Installation".** By Claude, 6 Dec. The Preview 5 installer plan, items 1 and 2 ("Preview 5 (David, 3 Dec)" under Next). Committed locally, not pushed.
 - **Re-checked against Anaconda 45.30** (anaconda-gui/-core

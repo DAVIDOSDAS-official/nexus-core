@@ -215,19 +215,21 @@ echo
 
 # The installer config names the image it installs, for the %post that
 # makes installed machines require signed updates. A localhost image is
-# never signed and never updated, so for it the %post is left out
-# rather than written to fail.
+# never signed and never updated, so for it that one %post is left out
+# rather than written to fail; every other %post stays (0.2.29: the
+# old sed here dropped them all, and left the placeholder in a comment
+# so a local build always refused). render-config.sh refuses anything
+# that does not come out right, published or local.
 RENDERED="$(mktemp --suffix=.toml)"
 
 if [ "${IMAGE#localhost/}" != "${IMAGE}" ]; then
     echo "Local image: installs will not require signed updates."
-    sed '/^%post/,/^%end/d' "${ROOT}/image/${CONFIG}" > "${RENDERED}"
-else
-    sed "s|@NEXUS_IMAGE@|${IMAGE}|" "${ROOT}/image/${CONFIG}" > "${RENDERED}"
+    echo "This ISO is for a VM test only. Do not publish it."
 fi
 
-if grep -q '@NEXUS_IMAGE@' "${RENDERED}"; then
-    echo "The installer config still has a placeholder; refusing." >&2
+if ! bash "${ROOT}/image/installer/render-config.sh" \
+        "${ROOT}/image/${CONFIG}" "${IMAGE}" "${RENDERED}"; then
+    echo "The installer config could not be filled in; refusing." >&2
     exit 1
 fi
 
@@ -481,6 +483,11 @@ MANIFEST="${OUTPUT}/nexus-build.txt"
         "${IMAGE}" 2>/dev/null || echo unknown)"
     echo "nexus version:  $(podman run --rm "${IMAGE}" \
         nexus --version 2>/dev/null || echo unknown)"
+    # 0.2.29: said in the file that travels with the ISO, not only on
+    # the terminal: a localhost ISO skips the signed-updates %post.
+    if [ "${IMAGE#localhost/}" != "${IMAGE}" ]; then
+        echo "local test:     yes -- for a VM test only, do not publish"
+    fi
     echo "builder:        ${BUILDER}"
     echo "builder digest: $(sudo podman image inspect \
         --format '{{.Digest}}' "${BUILDER}" 2>/dev/null || echo unknown)"
@@ -524,8 +531,9 @@ fi
 if [ "${IMAGE#localhost/}" != "${IMAGE}" ]; then
     cat <<'LOCAL'
 
-Note: this was built from a local image, so machines installed from
-it have nowhere to update from. bootc pulls from where it was
+Note: this was built from a local image. It is for a VM test only:
+do not publish it. Machines installed from it do not require signed
+updates, and have nowhere to update from. bootc pulls from where it was
 installed; localhost is not reachable.
 
 To make updates possible, publish the image and build from that name:

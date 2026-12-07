@@ -157,6 +157,12 @@ add_test(NAME InstallerEncryptMyDataTicked
 add_test(NAME InstallerBootOptions
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-boot-options-check.sh ${PROJECT_SOURCE_DIR})
 
+# A localhost (VM test) ISO leaves out only the signed-updates %post;
+# a published one must name its image there (0.2.29, the local build
+# that refused on 7 Dec).
+add_test(NAME InstallerConfigFilledForLocalAndPublished
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-render-config-check.sh ${PROJECT_SOURCE_DIR})
+
 # nexus doctor names a network card with no driver and the firmware
 # file the kernel asked for (0.2.14, the Acer).
 add_test(NAME DoctorNetworkCard
