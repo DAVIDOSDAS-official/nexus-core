@@ -5,6 +5,10 @@
 #
 #     tests/installer-builder-exit-check.sh <source dir>
 #
+# 0.2.31: also the AppArmor branch (cases 4-6): the builder's own
+# profile is loaded only where bwrap-userns-restrict is, and removed
+# after the build even when it fails.
+#
 # 0.2.30: the F45 ISO build (7 Dec, `... | tee log` in a terminal)
 # printed the builder's error and then hung until stopped by hand.
 # With stdout piped but the keyboard a terminal, the script passed -i
@@ -63,10 +67,13 @@ case "$1" in
     run)
         if printf '%s\n' "$@" | grep -qx -- '--type'; then
             printf '%s\n' "$@" > "${log}.builder-args"
+            echo builder >> "${log}.order"
             if [ -t 0 ]; then echo tty > "${log}.builder-stdin"; else echo not-tty > "${log}.builder-stdin"; fi
             if [ -t 0 ] && printf '%s\n' "$@" | grep -qx -- '-i'; then
                 cat > /dev/null
             fi
+            # STUB_KILL=1: the build is stopped while the builder runs.
+            [ "${STUB_KILL:-0}" = 1 ] && kill -TERM "${PPID}"
             echo "error: cannot build manifest: cannot depsolve: NoReposError" >&2
             exit 1
         fi
@@ -74,7 +81,20 @@ case "$1" in
     *) exit 0 ;;
 esac
 EOF
+# apparmor_parser (0.2.31): records the call in the same order file as
+# the builder; STUB_AA_FAIL=1 makes loading fail.
+cat > "${STUB}/apparmor_parser" <<'STUBEND'
+#!/usr/bin/env bash
+echo "apparmor_parser $*" >> "${STUB_LOG:?}.order"
+[ "$1" = -r ] && [ "${STUB_AA_FAIL:-0}" = 1 ] && exit 1
+exit 0
+STUBEND
 chmod +x "${STUB}"/*
+
+# The host's AppArmor, as build-installer.sh sees it: by default none
+# (so the cases below do not depend on the machine running them).
+mkdir -p "${WORK}/aa-none" "${WORK}/aa-bwrap"
+touch "${WORK}/aa-bwrap/bwrap.16" "${WORK}/aa-bwrap/unpriv_bwrap.17" "${WORK}/aa-bwrap/podman.86"
 
 # script(1) passes its own stdin on to the terminal it makes, and sends
 # end-of-input when that ends -- which a real keyboard never does. So
@@ -88,7 +108,8 @@ run_case() {
     rm -f "${WORK}/${name}".*
     export STUB_LOG="${WORK}/${name}.calls"
     export PATH="${STUB}:${PATH}" OUTPUT="${WORK}/${name}-output" \
-        IMAGE=localhost/nexus-os:test PULL=no CLEAN=no PROFILE=kde
+        IMAGE=localhost/nexus-os:test PULL=no CLEAN=no PROFILE=kde \
+        NEXUS_APPARMOR_POLICY="${AA_POLICY:-${WORK}/aa-none}"
     case "${how}" in
         piped)    # keyboard a terminal, output piped: the 7 Dec case
             cat > "${WORK}/${name}.sh" <<CASE
@@ -183,6 +204,57 @@ if check_stopped ci "no terminal"; then
     else
         pass "no terminal: no -i/-t"
     fi
+fi
+
+# 4. No bwrap-userns-restrict (CI, Ubuntu 24.04): AppArmor untouched.
+if grep -q apparmor_parser "${WORK}/ci.calls.order" 2>/dev/null \
+        || grep -q -- 'apparmor=' "${WORK}/ci.calls.builder-args"; then
+    fail "no bwrap-userns-restrict: the builder's profile was used"
+else
+    pass "no bwrap-userns-restrict: no profile loaded, no --security-opt"
+fi
+
+# 5. bwrap-userns-restrict loaded (Pop!_OS 26.04): load, build under
+#    the profile, remove -- also though the build failed.
+AA_POLICY="${WORK}/aa-bwrap" run_case aa none
+if check_stopped aa "bwrap-userns-restrict loaded"; then
+    order="$(sed "s|${SRC}/||" "${WORK}/aa.calls.order" | tr '\n' ';')"
+    if [ "${order}" = "apparmor_parser -r image/apparmor/nexus-iso-builder;builder;apparmor_parser -R image/apparmor/nexus-iso-builder;" ]; then
+        pass "bwrap-userns-restrict loaded: profile loaded, builder run, profile removed after the failure"
+    else
+        fail "bwrap-userns-restrict loaded: order was ${order}"
+    fi
+    if grep -A1 -x -- '--security-opt' "${WORK}/aa.calls.builder-args" | grep -qx 'apparmor=nexus-iso-builder'; then
+        pass "bwrap-userns-restrict loaded: the builder runs under nexus-iso-builder"
+    else
+        fail "bwrap-userns-restrict loaded: no --security-opt apparmor=nexus-iso-builder"
+    fi
+    if grep -q "Loading a profile for the builder" "${WORK}/aa.log" \
+            && grep -q "Removed the builder's AppArmor profile" "${WORK}/aa.log"; then
+        pass "bwrap-userns-restrict loaded: says what it loads and that it removed it"
+    else
+        fail "bwrap-userns-restrict loaded: does not say so on screen"
+    fi
+fi
+
+# 6. The profile cannot be loaded: stop before building.
+STUB_AA_FAIL=1 AA_POLICY="${WORK}/aa-bwrap" run_case aafail none
+if [ "$(cat "${WORK}/aafail.status" 2>/dev/null)" = 1 ] \
+        && ! grep -q '^builder$' "${WORK}/aafail.calls.order" 2>/dev/null \
+        && grep -q "Could not load the builder's AppArmor profile" "${WORK}/aafail.log"; then
+    pass "profile cannot be loaded: stops before the builder, exit 1"
+else
+    fail "profile cannot be loaded: $(tr '\n' ' ' < "${WORK}/aafail.calls.order" 2>/dev/null)"
+fi
+
+# 7. Stopped while the builder runs: the profile is still removed.
+STUB_KILL=1 AA_POLICY="${WORK}/aa-bwrap" run_case aakill none
+order="$(sed "s|${SRC}/||" "${WORK}/aakill.calls.order" 2>/dev/null | tr '\n' ';')"
+if [ "${order}" = "apparmor_parser -r image/apparmor/nexus-iso-builder;builder;apparmor_parser -R image/apparmor/nexus-iso-builder;" ] \
+        && [ "$(cat "${WORK}/aakill.status")" != 0 ]; then
+    pass "stopped during the build: the profile is removed on the way out"
+else
+    fail "stopped during the build: order was ${order}"
 fi
 
 if [ "${failures}" -ne 0 ]; then

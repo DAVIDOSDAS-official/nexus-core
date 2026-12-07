@@ -3,7 +3,7 @@
 Updated 1 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.30** (patches 1–163). **920 automated tests**: 915 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.31** (patches 1–164). **921 automated tests**: 916 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,68 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 164 (0.2.31, branch f45): the ISO builder gets its own AppArmor profile on Pop!_OS 26.04.** By Claude, 7 Dec. Committed locally, not pushed.
+- Found: the F45 ISO build (a4b98b1) got past the package lookup and
+  failed in the `build` pipeline's org.osbuild.rpm stage: "mount:
+  /run/osbuild/tree/dev: permission denied", after fchownat()
+  "Operation not permitted" (log
+  ~/Documents/nexus-test-logs/f45-iso-kde-0.2.30-20261207-115228.log).
+- Not the helper (patch 163): in image-builder 87.0.0 the build root
+  is `BuildrootFromPackages` (pkg/image/anaconda_container_installer_
+  legacy.go → addBuildBootstrapPipelines → manifest.NewBuild), filled
+  by org.osbuild.rpm and run on the builder container itself ("Build
+  root: <host>"; the manifest asks for org.osbuild.fedora45, osbuild
+  193 uses the host runner, CentOS Stream 10 → org.osbuild.centos9).
+  `--build-container` is only the solver's root (bib_legacy.go).
+- Cause: Pop!_OS 26.04's apparmor 5.0.2 enforces
+  /etc/apparmor.d/bwrap-userns-restrict: profile `bwrap` attaches to
+  /usr/bin/bwrap and runs its children as `unpriv_bwrap` (`audit deny
+  capability`). A --privileged podman container has no profile, so the
+  rule reached bwrap inside the builder, and osbuild runs every stage
+  through bwrap. Kernel log of the build: 10 unpriv_bwrap denials
+  (setuid, chown, sys_resource). Ubuntu 24.04's apparmor 4.0.1 (CI)
+  has no such profile. Confirmed by David (7 Dec) with the 3-case test
+  in the pinned builder: plain mount OK, /usr/bin/bwrap mount FAILED,
+  copied bwrap OK; kernel `profile="unpriv_bwrap" comm="mount"
+  capability=21 sys_admin`.
+- Fix (narrow): `image/apparmor/nexus-iso-builder`, a profile for the
+  builder container only, whose exec rule is `ix`: bwrap and all it
+  starts stay in it with the container's own (full) permissions. It
+  attaches to no path. `image/installer/apparmor-builder.sh`
+  (needed/load/unload) loads it with `sudo apparmor_parser -r` only
+  when `bwrap`/`unpriv_bwrap` are loaded
+  (/sys/kernel/security/apparmor/policy/profiles), build-installer.sh
+  passes `--security-opt apparmor=nexus-iso-builder` (podman 5.7
+  applies an explicit profile to a privileged container:
+  setupApparmor), and removes it (`-R`) right after the builder, also
+  on failure or when stopped (EXIT trap). Says on screen what it
+  loads and that it removed it. Host profiles are never edited,
+  unloaded or disabled. CI and other hosts: unchanged.
+  `image/installer/apparmor-mount-check.sh`: the 3-case test under the
+  profile (needs sudo; PASSED only with all three mounts OK and the
+  container and bwrap's child both labelled nexus-iso-builder).
+  Ledger F45-5.
+- Tests: `InstallerBuilderAppArmorOnlyWhereBwrapIsRestricted`
+  (detection: Pop!_OS 26.04 and bwrap-only lists → needed; Ubuntu
+  24.04's profiles and no AppArmor → not; the profile: one, no path,
+  `ix`, no transition or deny (checked to fail with a `pix ->` rule
+  and with `audit deny capability`), compiles with apparmor_parser
+  5.0.2 (-Q, no kernel load); apparmor_parser only given this file);
+  `InstallerBuildStopsWhenBuilderFails` cases 4-7 (no restriction: no
+  profile, no --security-opt; restriction: load, builder under it,
+  removal after the failure; load fails: stop before building; killed
+  during the build: still removed -- fails with the trap taken out).
+- Verified: ctest 921, 916 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.31-20261207-123159.log); then the sanitizer
+  build: the same, no sanitizer reports (ctest-0.2.31-san-20261207-123705.log); check-shell-quoting 0.
+- **Not run:** apparmor-mount-check.sh and the ISO build (sudo).
+- Incident (no harm): while editing a test, a heredoc in my edit
+  command ended early and its remaining lines ran as shell commands
+  with empty variables, among them `chmod +x /*`, `mkdir /aa-none`,
+  `touch /aa-bwrap/...`. All were refused (no root); checked: nothing
+  at / changed or was created. Edits are now made from files, not
+  nested heredocs.
 
 **Patch 163 (0.2.30, branch f45): the F45 ISO builder finds Fedora's repositories; a failed build stops instead of hanging.** By Claude, 7 Dec. Committed locally, not pushed.
 - Found: the local F45 ISO build (bb8034f, David, 7 Dec) stopped in

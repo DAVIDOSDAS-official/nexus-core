@@ -265,7 +265,7 @@ chmod 0644 "${RENDERED}"
 # failed (7 Dec) podman sat there waiting on it instead of returning,
 # and the build had to be stopped by hand.
 run_builder() {
-    sudo podman run --rm "$@" --privileged \
+    sudo podman run --rm "$@" "${APPARMOR_OPT[@]}" --privileged \
         --security-opt label=type:unconfined_t \
         -v "${OUTPUT}":/output \
         -v "${RENDERED}":/config.toml:ro \
@@ -277,6 +277,39 @@ run_builder() {
         "${IMAGE}"
 }
 
+# The builder's own AppArmor profile (0.2.31). On hosts that enforce
+# Ubuntu's bwrap-userns-restrict (Pop!_OS 26.04; not Ubuntu 24.04, not
+# CI), that rule reached /usr/bin/bwrap inside the privileged builder
+# and osbuild lost every capability: "mount: /run/osbuild/tree/dev:
+# permission denied" (7 Dec). There, and only there, the builder runs
+# under image/apparmor/nexus-iso-builder, which keeps bwrap and all it
+# starts in the container's own (already full) permissions. Loaded
+# just before the build, removed right after it, also when it fails or
+# is stopped. The host's own rules are not touched.
+AARMOR="${ROOT}/image/installer/apparmor-builder.sh"
+APPARMOR_OPT=()
+remove_builder_profile() {
+    if bash "${AARMOR}" unload; then
+        echo "Removed the builder's AppArmor profile (nexus-iso-builder)."
+    else
+        echo "Could not remove the builder's AppArmor profile. It does" >&2
+        echo "nothing on its own; to remove it by hand:" >&2
+        echo "    sudo apparmor_parser -R ${ROOT}/image/apparmor/nexus-iso-builder" >&2
+    fi
+}
+if bash "${AARMOR}" needed; then
+    echo "This system's AppArmor (bwrap-userns-restrict) would take the"
+    echo "builder's permissions away. Loading a profile for the builder"
+    echo "container only (image/apparmor/nexus-iso-builder); it is removed"
+    echo "after the build. The system's own AppArmor rules are not changed."
+    if ! bash "${AARMOR}" load; then
+        echo "Could not load the builder's AppArmor profile; nothing was built." >&2
+        exit 1
+    fi
+    trap remove_builder_profile EXIT
+    APPARMOR_OPT=(--security-opt "apparmor=$(bash "${AARMOR}" name)")
+fi
+
 if [ -t 0 ] && [ -t 1 ]; then
     run_builder -it
 else
@@ -284,6 +317,11 @@ else
 fi
 
 STATUS=$?
+
+if [ "${#APPARMOR_OPT[@]}" -gt 0 ]; then
+    trap - EXIT
+    remove_builder_profile
+fi
 
 sudo chown -R "$USER":"$USER" "${OUTPUT}" 2>/dev/null
 

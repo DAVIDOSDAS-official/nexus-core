@@ -175,6 +175,13 @@ add_test(NAME InstallerBuildStopsWhenBuilderFails
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-exit-check.sh ${PROJECT_SOURCE_DIR})
 set_tests_properties(InstallerBuildStopsWhenBuilderFails PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
+# The builder container gets its own AppArmor profile only where the
+# host enforces bwrap-userns-restrict, and the profile keeps bwrap's
+# children in it (0.2.31, "mount: /run/osbuild/tree/dev: permission
+# denied" on Pop!_OS 26.04, 7 Dec).
+add_test(NAME InstallerBuilderAppArmorOnlyWhereBwrapIsRestricted
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-apparmor-check.sh ${PROJECT_SOURCE_DIR})
+
 # nexus doctor names a network card with no driver and the firmware
 # file the kernel asked for (0.2.14, the Acer).
 add_test(NAME DoctorNetworkCard
