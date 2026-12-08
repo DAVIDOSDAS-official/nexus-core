@@ -226,7 +226,16 @@ podman save "${IMAGE}" | sudo podman load
 BUILDROOT="localhost/nexus-iso-buildroot:$(echo "${IMAGE##*/}" | tr -c 'a-zA-Z0-9_.\n-' '_')"
 BUILDROOT_MADE=no
 APPARMOR_LOADED=no
+WORK=""
+RENDERED=""
 on_exit() {
+    # 0.2.34, cloud review: a failed branding or encrypt-by-default step
+    # left the extracted installer (install.img, up to several GB) in
+    # /tmp. Both are made with mktemp by this user, so no sudo.
+    if [ "${CLEAN:-yes}" = yes ]; then
+        case "${WORK}" in "${TMPDIR:-/tmp}"/tmp.*) rm -rf "${WORK}" ;; esac
+        case "${RENDERED}" in "${TMPDIR:-/tmp}"/tmp.*) rm -f "${RENDERED}" ;; esac
+    fi
     if [ "${APPARMOR_LOADED}" = yes ]; then
         remove_builder_profile
     fi

@@ -496,13 +496,6 @@ struct RootFstabCheck {
     bool fromSaved = false;  // planned from savedArgs, not /proc/cmdline
 };
 
-std::string readWhole(const std::string& path) {
-    std::ifstream in(path);
-    std::ostringstream text;
-    text << in.rdbuf();
-    return text.str();
-}
-
 std::string today() {
     char buffer[16] = {};
     const std::time_t now = std::time(nullptr);
@@ -515,7 +508,7 @@ std::string today() {
 // Only where / is an overlay (composefs): elsewhere the / line is
 // applied to the disk itself and its options are fine.
 bool rootIsOverlay() {
-    std::istringstream in(readWhole("/proc/self/mounts"));
+    std::istringstream in(readWholeFile("/proc/self/mounts"));
     std::string line, type;
     while (std::getline(in, line)) {
         std::istringstream fields(line);
@@ -542,22 +535,23 @@ std::string savedKernelArgs() {
     return text;
 }
 
-RootFstabCheck checkRootFstab() {
+// The report reads this start's kernel command line; only --apply asks
+// rpm-ostree for the saved one, which it then changes (0.2.34, cloud
+// review: plain `nexus doctor` ran `rpm-ostree kargs` on every overlay
+// root, and the "nothing changes without --apply" test counts that
+// as asking for a change).
+RootFstabCheck checkRootFstab(bool apply) {
     RootFstabCheck result;
     if (!rootIsOverlay()) return result;
-    result.savedArgs = savedKernelArgs();
+    if (apply) result.savedArgs = savedKernelArgs();
     result.fromSaved = !result.savedArgs.empty();
     result.plan = nexus::system::planRootFstab(
-        readWhole("/etc/fstab"),
-        result.fromSaved ? result.savedArgs : readWhole("/proc/cmdline"),
+        readWholeFile("/etc/fstab"),
+        result.fromSaved ? result.savedArgs : readWholeFile("/proc/cmdline"),
         today());
     using V = nexus::system::RootFstabVerdict;
     const auto& plan = result.plan;
-    // AlreadyThere: every option on the line is one the kernel already
-    // mounted with, so the remount passes; nothing to report (0.2.33,
-    // code review: it was a Warning saying the overlay refuses them).
-    if (plan.verdict == V::NoRootLine || plan.verdict == V::Fine ||
-        plan.verdict == V::AlreadyThere) {
+    if (plan.verdict == V::NoRootLine || plan.verdict == V::Fine) {
         return result;
     }
     nexus::Finding f;
@@ -566,22 +560,34 @@ RootFstabCheck checkRootFstab() {
     f.examples.push_back("/etc/fstab: " + plan.line);
     f.total = 1;
     if (plan.verdict == V::Leave) {
-        f.detail = "/ is read-only (composefs) and may refuse the options"
-                   " in its /etc/fstab line (if so, systemd-remount-fs "
-                   "fails). " + plan.reason +
+        f.detail = "/ is read-only (composefs) and refuses the "
+                   "filesystem options in its /etc/fstab line: "
+                   "systemd-remount-fs fails. " + plan.reason +
                    " Nexus will not change this by itself.";
         result.finding = f;
         return result;
     }
-    std::string moving;
-    for (const auto& option : plan.moving) {
-        moving += (moving.empty() ? "" : ",") + option;
+    if (plan.verdict == V::AlreadyThere) {
+        // 0.2.34, cloud review: 0.2.33 called this fine. The overlay
+        // refuses every filesystem option on a remount, also one the
+        // kernel already mounted the disk with.
+        f.detail = "/ is read-only (composefs) and refuses the options in"
+                   " its /etc/fstab line, though the kernel already mounts"
+                   " it with them (rootflags=" + plan.rootflags + "): "
+                   "systemd-remount-fs fails. --apply comments out the / "
+                   "line; the kernel command line stays as it is.";
+    } else {
+        std::string moving;
+        for (const auto& option : plan.moving) {
+            moving += (moving.empty() ? "" : ",") + option;
+        }
+        f.detail = "/ is read-only (composefs) and refuses " + moving +
+                   " from /etc/fstab: systemd-remount-fs fails and the "
+                   "option is not on. --apply comments out the / line and "
+                   "puts the option on the kernel command line "
+                   "(rootflags=" + plan.rootflags +
+                   "); it is on from the next start.";
     }
-    f.detail = "/ is read-only (composefs) and refuses " + moving +
-               " from /etc/fstab: systemd-remount-fs fails and the "
-               "option is not on. --apply comments out the / line and "
-               "puts the option on the kernel command line (rootflags=" +
-               plan.rootflags + "); it is on from the next start.";
     f.suggestion = "sudo nexus doctor --apply";
     result.finding = f;
     return result;
@@ -653,6 +659,8 @@ int applyRootFstab(const RootFstabCheck& check) {
                      "line: run it as root (sudo nexus doctor --apply).\n";
         return 1;
     }
+    using V = nexus::system::RootFstabVerdict;
+    const bool changeKargs = plan.verdict == V::Move;
     if (!check.fromSaved) {
         std::cout << "The saved kernel arguments could not be read "
                      "(rpm-ostree kargs); nothing was changed.\n";
@@ -665,19 +673,35 @@ int applyRootFstab(const RootFstabCheck& check) {
     localtime_r(&now, &local);
     std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &local);
     const std::string backup = std::string("/etc/fstab.before-nexus-") + stamp;
-    const std::string undoKargs =
-        plan.hadRootflags ? "--replace=rootflags=" + plan.rootflagsBefore
-                          : "--delete=rootflags=" + plan.rootflags;
-    const std::string undo = "sudo cp " + backup +
-                             " /etc/fstab && sudo rpm-ostree kargs " +
-                             undoKargs;
+    // One rpm-ostree call that takes the old rootflags= out and puts the
+    // new one in (0.2.34, cloud review of 0.2.33). Not --replace: rpm-ostree
+    // reads `--replace=rootflags=subvol=root,...` as KEY=OLD=NEW, looks
+    // for a "rootflags=subvol" and fails, so --apply could never work on
+    // btrfs. (The installer's `ostree admin instutil set-kargs --replace`
+    // takes everything after the first '=' as the value; the Asus install
+    // of 7 Dec shows it working.) --delete=KEY=VALUE removes only that
+    // exact argument, so the result is the same whichever rpm-ostree does
+    // first.
+    std::vector<std::string> kargsArgv = {"rpm-ostree", "kargs"};
+    std::string undoKargs;
+    if (plan.hadRootflags) {
+        kargsArgv.push_back("--delete=rootflags=" + plan.rootflagsBefore);
+        undoKargs = " --delete=rootflags=" + plan.rootflags +
+                    " --append=rootflags=" + plan.rootflagsBefore;
+    } else {
+        undoKargs = " --delete=rootflags=" + plan.rootflags;
+    }
+    kargsArgv.push_back("--append=rootflags=" + plan.rootflags);
+    std::string undo = "sudo cp " + backup + " /etc/fstab";
+    if (changeKargs) undo += " && sudo rpm-ostree kargs" + undoKargs;
 
     nexus::system::TransactionRecord record;
     record.when = nexus::system::currentTimestamp();
     record.request = "doctor --apply: / line in /etc/fstab";
     record.kind = nexus::system::TransactionKind::Install;
-    record.resolved = "rootflags=" + plan.rootflags +
-                      ", / line commented out; undo: " + undo;
+    record.resolved = (changeKargs ? "rootflags=" + plan.rootflags + ", "
+                                   : std::string()) +
+                      "/ line commented out; undo: " + undo;
     const std::string log = nexus::system::defaultTransactionLog();
     const std::string marker = nexus::system::beginTransaction(log, record);
     auto finish = [&](bool ok, const std::string& outcome) {
@@ -688,7 +712,7 @@ int applyRootFstab(const RootFstabCheck& check) {
         return ok ? 0 : 1;
     };
 
-    const std::string old = readWhole("/etc/fstab");
+    const std::string old = readWholeFile("/etc/fstab");
     std::string error;
     if (old.empty() || !writeDurably(backup, old, error)) {
         std::cout << "/etc/fstab could not be copied (" << error
@@ -704,12 +728,17 @@ int applyRootFstab(const RootFstabCheck& check) {
     std::cout << "/etc/fstab: the / line is commented out (the old file is "
               << backup << ").\n";
 
-    const std::string flag = (plan.hadRootflags ? "--replace=rootflags="
-                                                : "--append=rootflags=") +
-                             plan.rootflags;
-    std::cout << "Kernel command line: rpm-ostree kargs " << flag << "\n";
+    if (!changeKargs) {
+        std::cout << "The kernel command line already has these options; "
+                     "it is not changed.\nRestart to finish. To undo: "
+                  << undo << "\n(This is also in `nexus history`.)\n";
+        return finish(true, "changed, restart to finish");
+    }
+    std::string shown;
+    for (std::size_t i = 2; i < kargsArgv.size(); ++i) shown += " " + kargsArgv[i];
+    std::cout << "Kernel command line: rpm-ostree kargs" << shown << "\n";
     const auto kargs = nexus::system::runProgram(
-        {"rpm-ostree", "kargs", flag}, nexus::system::mergedErrors());
+        kargsArgv, nexus::system::mergedErrors());
     if (kargs.exitCode != 0) {
         std::cout << kargs.text
                   << "The kernel command line could not be changed.\n";
@@ -1020,7 +1049,7 @@ int commandDoctor(
     findings.push_back(checkMemory());
     findings.push_back(checkStorage());
     findings.push_back(checkServices());
-    RootFstabCheck rootFstab = checkRootFstab();
+    RootFstabCheck rootFstab = checkRootFstab(apply);
     if (rootFstab.finding) findings.push_back(std::move(*rootFstab.finding));
     for (auto& card : checkNetworkCards()) findings.push_back(std::move(card));
 
@@ -1367,7 +1396,8 @@ int commandDoctor(
     // there is one Nexus knows how to fix. Everything else doctor finds
     // stays a report with its own command.
     using V = nexus::system::RootFstabVerdict;
-    const bool fixable = rootFstab.plan.verdict == V::Move;
+    const bool fixable = rootFstab.plan.verdict == V::Move ||
+                         rootFstab.plan.verdict == V::AlreadyThere;
     const bool leftAlone = rootFstab.plan.verdict == V::Leave;
     if (apply && fixable) {
         std::cout << "\n";

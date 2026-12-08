@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 7 December 2026. Paste this at the start of a new session; it is
+Updated 8 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.33** (patches 1–168). **933 automated tests**: 928 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (7 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.34** (patches 1–169). **934 automated tests**: 929 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (8 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,60 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 169 (0.2.34, branch f45): fixes from the cloud review (`/code-review ultra`, PR #10).** By Claude, 8 Dec. Committed locally, not pushed.
+- **`sudo nexus doctor --apply` could never work on btrfs (fixed).** It
+  asked `rpm-ostree kargs --replace=rootflags=subvol=root,compress=zstd:1`.
+  rpm-ostree reads an '=' in the value as KEY=OLD=NEW, looks for a
+  "rootflags=subvol" and fails; doctor then put fstab back and exited 1.
+  Now one call: `rpm-ostree kargs --delete=rootflags=<old>
+  --append=rootflags=<new>` (only `--append` when there was none); the
+  undo is the reverse. The 0.2.33 container check missed it because its
+  stand-in rpm-ostree accepted anything. **The installer was not
+  affected:** `ostree admin instutil set-kargs --replace` takes
+  everything after the first '=' as the value (the Asus install of 7 Dec
+  shows it working), so it is unchanged.
+- **Values are checked, not only names.** A value btrfs does not take
+  (compress=lz4, discard=on, commit=30s) on the kernel command line
+  stops the root mount at the next start, as an unknown option does.
+  Only compress/compress-force no|lzo|zlib[:1-9]|zstd[:1-15], discard
+  sync|async, commit 1-300, space_cache v2 and a numeric subvolid are
+  moved; anything else is left and reported. C++ and the installer's
+  %post alike.
+- **0.2.33's "no false warning" was wrong and is undone.** On a remount
+  through the new mount API the overlay refuses every filesystem option,
+  also one the kernel already mounted the disk with. So a / line whose
+  options are all on the kernel command line still fails
+  systemd-remount-fs: doctor reports it again, and --apply comments
+  the line out without touching the kernel arguments (as the installer
+  always did). The header's explanation is corrected; the Leave text
+  says "refuses", not "may refuse".
+- **Plain `nexus doctor` no longer runs `rpm-ostree kargs`.** The
+  report reads /proc/cmdline; only --apply reads the saved arguments
+  (and refuses if it cannot). On an overlay root (a container, a
+  booted Nexus) the NoApplyChangesNothing test counted that call as
+  asking for a change; here it passed only because Pop!_OS's / is not
+  an overlay.
+- **ISO builder:** the on-exit cleanup also removes the work folder
+  (the extracted installer, up to several GB) and the rendered config
+  when a later step fails; CLEAN=no keeps them.
+- **doctor reads files with the CLI's capped `readWholeFile`** (4 MiB,
+  0.1.84 outside review) instead of a new uncapped copy.
+- **Not changed:** the review's suggestion to build the helper image
+  straight into root's storage (saves minutes per ISO build; not a bug,
+  and it changes how the builder starts).
+- **Tests:** `RootFstabTest.UnknownValuesAreNeverMoved` (new);
+  `InstallerMovesRootOptionsToKernelArgs` gets compress=lz4 and
+  discard=on,commit=30s cases (and fails without the value check);
+  `InstallerBuildStopsWhenBuilderFails` gets case 9 (a later step fails:
+  work folder and helper image removed; fails without the cleanup).
+  ctest 934: 929 passed, 5 skipped, 0 failed, normal
+  (ctest-0.2.34-20261208-081630.log) and sanitizer
+  (ctest-0.2.34-san-20261208-082153.log, 0 sanitizer reports).
+  check-shell-quoting 0.
+- **Not tested:** `sudo nexus doctor --apply` on a real installed btrfs
+  machine followed by a restart. Only that shows what the real
+  rpm-ostree does with the --delete/--append call.
 
 **Patch 168 (0.2.33, branch f45): fixes from the local code review of the branch.** By Claude, 7 Dec. Committed locally, not pushed. `/code-review` (local) read the whole branch against main; these are the findings David asked to fix.
 - **`sudo nexus doctor --apply` now writes /etc/fstab first, then the

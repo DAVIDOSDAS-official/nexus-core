@@ -75,6 +75,8 @@ case "$1" in
             if [ -t 0 ] && printf '%s\n' "$@" | grep -qx -- '-i'; then
                 cat > /dev/null
             fi
+            # STUB_BUILDER_OK=1: the builder succeeds (case 9).
+            [ "${STUB_BUILDER_OK:-0}" = 1 ] && exit 0
             # STUB_KILL=1: the build is stopped while the builder runs.
             [ "${STUB_KILL:-0}" = 1 ] && kill -TERM "${PPID}"
             echo "error: cannot build manifest: cannot depsolve: NoReposError" >&2
@@ -276,6 +278,23 @@ if grep -q '^rmi localhost/nexus-iso-buildroot:' "${WORK}/ci.calls" 2>/dev/null;
     fail "failed build, CLEAN=no: the helper image was removed anyway"
 else
     pass "failed build, CLEAN=no: the helper image is kept"
+fi
+
+# 9. 0.2.34, cloud review: a step after the builder fails (here the
+#    image has no installer branding); the work folders in TMPDIR go
+#    too, and the helper image.
+mkdir -p "${WORK}/tmp9"
+STUB_BUILDER_OK=1 CASE_CLEAN=yes TMPDIR="${WORK}/tmp9" run_case late none
+if [ "$(cat "${WORK}/late.status" 2>/dev/null)" = 1 ] \
+        && grep -q "carries no installer branding" "${WORK}/late.log"; then
+    if [ -z "$(ls -A "${WORK}/tmp9")" ] \
+            && [ "$(grep -c '^rmi localhost/nexus-iso-buildroot:' "${WORK}/late.calls")" = 2 ]; then
+        pass "a later step fails: work folders and helper image removed"
+    else
+        fail "a later step fails: left behind: $(ls -A "${WORK}/tmp9" | tr '\n' ' ')"
+    fi
+else
+    fail "a later step fails: did not stop there (status $(cat "${WORK}/late.status" 2>/dev/null))"
 fi
 
 if [ "${failures}" -ne 0 ]; then

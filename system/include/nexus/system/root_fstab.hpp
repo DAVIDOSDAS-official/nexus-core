@@ -12,10 +12,12 @@ namespace nexus::system {
 //
 // Since Fedora 42, / is a read-only composefs overlay on top of the
 // real disk. systemd-remount-fs applies the / line's options to that
-// overlay; options the kernel already mounted the disk with (root=,
-// rootflags=) and ro/rw pass, anything else -- compress=zstd:1 on a
-// btrfs install made on the Installation Destination screen -- is
-// refused, the unit fails, and the option is never applied. Upstream
+// overlay. Flags of the mount itself (ro, noatime, ...) pass; every
+// filesystem option is refused, whatever its value and even when the
+// kernel already mounted the disk with it (the overlay answers any
+// option on a remount with "No changes allowed in reconfigure"; 0.2.34,
+// cloud review). So compress=zstd:1 on a btrfs install made on the
+// Installation Destination screen fails the unit and is never applied. Upstream
 // (rhbz 2348934, 2332319) says to put the options in rootflags= on the
 // kernel command line and take the / line out of fstab.
 //
@@ -40,14 +42,21 @@ bool rootOptionIsGeneric(const std::string& option);
 //     discard discard= autodefrag noautodefrag space_cache= commit=
 bool rootOptionCanMove(const std::string& option);
 
+// And only with values btrfs is known to take (0.2.34): compress and
+// compress-force no|lzo|zlib[:1-9]|zstd[:1-15], discard sync|async,
+// commit 1-300, space_cache v2, subvolid a number.
+bool rootOptionValueIsKnown(const std::string& key, const std::string& value);
+
 enum class RootFstabVerdict {
     NoRootLine,      // no / line: nothing to do
     Fine,            // a / line with only generic options
     Move,            // options to move; newFstab and rootflags filled
     AlreadyThere,    // every option is already in rootflags=; only the
                      // fstab line goes (newFstab filled). The remount
-                     // does not fail, so doctor does not report it
-                     // (0.2.33); the installer still takes the line out.
+                     // still fails (0.2.34: 0.2.33 wrongly called this
+                     // fine), so doctor reports it and --apply takes
+                     // the line out without touching the kernel
+                     // arguments.
     Leave            // something Nexus will not change; reason says what
 };
 

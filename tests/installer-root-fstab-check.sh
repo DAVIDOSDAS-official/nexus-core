@@ -159,6 +159,10 @@ run nosubvol "${BTRFS}" 'root=UUID=30c8 rw'
 unchanged nosubvol "subvol not on the kernel command line"
 run offlist 'UUID=30c8 / btrfs subvol=root,nodatacow,compress=zstd:1 0 0' "${ARGS}"
 unchanged offlist "an option off the list (nodatacow)"
+run badvalue 'UUID=30c8 / btrfs subvol=root,compress=lz4 0 0' "${ARGS}"
+unchanged badvalue "a value btrfs does not take (compress=lz4)"
+run badvalue2 'UUID=30c8 / btrfs subvol=root,discard=on,commit=30s 0 0' "${ARGS}"
+unchanged badvalue2 "values btrfs does not take (discard=on, commit=30s)"
 run twoentries "${BTRFS}" "${ARGS}" "${ARGS} extra=1"
 unchanged twoentries "two boot entries that differ"
 

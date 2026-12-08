@@ -98,8 +98,39 @@ bool rootOptionCanMove(const std::string& option) {
     if (eq + 1 >= option.size()) return false;
     const std::string key = option.substr(0, eq);
     for (const char* name : keyed) {
-        if (key == name) return true;
+        if (key == name) return rootOptionValueIsKnown(key, option.substr(eq + 1));
     }
+    return false;
+}
+
+// 0.2.34, cloud review of 0.2.33: the key alone was checked. A value
+// btrfs does not take (compress=lz4, discard=on, commit=30s) stops the
+// root mount at the next start just as an unknown key does, and on
+// composefs the / line was never applied, so nobody had seen it fail.
+// Only values the kernel's btrfs has taken for years; anything else is
+// left for a person. subvol= is compared with rootflags= by the caller.
+bool rootOptionValueIsKnown(const std::string& key, const std::string& value) {
+    const auto number = [](const std::string& text, long low, long high) {
+        if (text.empty() || text.size() > 6 || text[0] == '0') return false;
+        for (const char c : text) {
+            if (c < '0' || c > '9') return false;
+        }
+        const long n = std::stol(text);
+        return n >= low && n <= high;
+    };
+    if (key == "compress" || key == "compress-force") {
+        if (value == "no" || value == "lzo" || value == "zlib" || value == "zstd") {
+            return true;
+        }
+        if (value.rfind("zlib:", 0) == 0) return number(value.substr(5), 1, 9);
+        if (value.rfind("zstd:", 0) == 0) return number(value.substr(5), 1, 15);
+        return false;
+    }
+    if (key == "discard") return value == "sync" || value == "async";
+    if (key == "commit") return number(value, 1, 300);
+    if (key == "space_cache") return value == "v2";
+    if (key == "subvolid") return number(value, 1, 999999);
+    if (key == "subvol") return !value.empty();
     return false;
 }
 

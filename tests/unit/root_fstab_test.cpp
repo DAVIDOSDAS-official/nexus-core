@@ -175,3 +175,26 @@ TEST(RootFstabTest, MountFlagsBesideBtrfsOptionsDoNotStopTheMove) {
                             "d").verdict,
               RootFstabVerdict::Fine);
 }
+
+// 0.2.34, cloud review: a value btrfs does not take stops the root
+// mount at the next start just as an unknown key does; never moved.
+TEST(RootFstabTest, UnknownValuesAreNeverMoved) {
+    for (const char* bad : {"compress=lz4", "compress=zstd:0", "compress=zstd:16",
+                            "compress=zstd:01", "compress-force=zlib:10",
+                            "discard=on", "commit=30s", "commit=0",
+                            "commit=301", "space_cache=v1", "subvolid=abc"}) {
+        EXPECT_FALSE(rootOptionCanMove(bad)) << bad;
+        const auto plan = planRootFstab(
+            std::string("UUID=30c8 / btrfs subvol=root,") + bad + " 0 0\n",
+            kBtrfsArgs, "d");
+        EXPECT_EQ(plan.verdict, RootFstabVerdict::Leave) << bad;
+        EXPECT_TRUE(plan.rootflags.empty()) << bad;
+    }
+    for (const char* good : {"compress=zstd", "compress=zstd:3", "compress=zstd:15",
+                             "compress=lzo", "compress=zlib:9", "compress=no",
+                             "compress-force=zstd:1", "discard=async",
+                             "discard=sync", "commit=120", "space_cache=v2",
+                             "subvolid=257"}) {
+        EXPECT_TRUE(rootOptionCanMove(good)) << good;
+    }
+}

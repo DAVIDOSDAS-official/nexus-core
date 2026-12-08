@@ -880,11 +880,41 @@ def generic(option):
     return option in GENERIC or option.startswith("x-")
 
 
+def number(text, low, high):
+    if text == "" or len(text) > 6 or text[0] == "0" or not text.isdigit():
+        return False
+    return low <= int(text) <= high
+
+
+# Values btrfs is known to take (0.2.34): a wrong one in rootflags=
+# stops the root mount, like an unknown key.
+def value_known(key, value):
+    if key in ("compress", "compress-force"):
+        if value in ("no", "lzo", "zlib", "zstd"):
+            return True
+        if value.startswith("zlib:"):
+            return number(value[5:], 1, 9)
+        if value.startswith("zstd:"):
+            return number(value[5:], 1, 15)
+        return False
+    if key == "discard":
+        return value in ("sync", "async")
+    if key == "commit":
+        return number(value, 1, 300)
+    if key == "space_cache":
+        return value == "v2"
+    if key == "subvolid":
+        return number(value, 1, 999999)
+    if key == "subvol":
+        return value != ""
+    return False
+
+
 def can_move(option):
     if "=" not in option:
         return option in BARE
     key, value = option.split("=", 1)
-    return key in KEYED and value != ""
+    return key in KEYED and value != "" and value_known(key, value)
 
 
 def plain(option):
