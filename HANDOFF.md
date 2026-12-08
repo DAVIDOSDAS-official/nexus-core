@@ -31,6 +31,34 @@ releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
 
+**Patch 171 (0.2.34, branch ci-build-memory-2): the same memory fix for the weekly image's tests job.** By Claude, 8 Dec. Committed locally, not pushed. CI only; version stays 0.2.34.
+- **What happened.** Weekly image #131 (manual run on main after PR
+  #11): the `tests` job's Tests step was cut off 2m10s in, then the job
+  hung until cancelled at 35 minutes (limit 30); no log was kept (the
+  runner was gone). `build` and `sign` were skipped. Same cause as patch
+  170: `cmake --build build --parallel` with no number.
+- **Fix (.github/workflows/weekly-image.yml, `tests` job only).** The
+  one Tests step is split into Tools (apt, 20 min as before), "Runner
+  size and build parallelism" (prints `nproc` and `free -h`, one
+  compiler per 2 GB available, at most `nproc`, at least 1), Build
+  (20 min, prints `free -h` after) and Tests (the same `ctest`, 20 min).
+  Job limit 45 minutes (was 30). `build`, `sign` and publishing are
+  untouched; no test removed or skipped.
+- **Checked the rest of CI.** `grep` of `.github/`: no other `cmake
+  --build` without a count. installer-iso.yml compiles no C++ (it takes
+  the signed image and builds the ISO): unchanged. tests.yml was fixed in
+  patch 170; its sanitizers job already uses `-j2`.
+- **Not changed, open:** `image/Containerfile` also runs `cmake --build
+  /build --parallel` with no count, inside `podman build` in the
+  weekly `build` job. Fewer files (no tests), and it has never failed,
+  but it is the same risk. Left alone because it is the image build;
+  a one-line cap there is the next step if wanted.
+- **Verified.** YAML parses, step names as intended;
+  `tools/check-shell-quoting.py`: 0; build with `--parallel 3` and
+  `ctest`: 934 tests, 100% passed, including ReleaseGuard (which reads
+  weekly-image.yml). **Not verified / Test needed:** a weekly-image run
+  on GitHub, after the push.
+
 **Patch 170 (0.2.34, branch ci-build-memory): the Tests workflow's release build ran out of memory on main.** By Claude, 8 Dec. Committed locally, not pushed. CI only; the program is unchanged, so the version stays 0.2.34.
 - **What happened.** Run #48 (push to main, merge of PR #10): the
   release job's Build step died after 1.5 minutes, every compile

@@ -60,7 +60,10 @@ jobs:
   # registry login, no key, read-only checkout.
   tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 45, was 30 (0.2.34, patch 171): room for a slow runner. Each step
+    # below has its own limit, so a stuck one still ends early and says
+    # which it was.
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -73,15 +76,43 @@ jobs:
       # stopped answering and apt-get update hung for over an hour,
       # holding the kde build hostage. A stuck mirror now fails in
       # minutes and the run can simply be re-run.
-      - name: Tests
+      - name: Tools
         timeout-minutes: 20
         run: |
           APT="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
           sudo apt-get ${APT} update
           sudo apt-get ${APT} install -y cmake g++ libgtest-dev
+
+      # 8 Dec 2026, Weekly image #131 (patch 171): `cmake --build
+      # --parallel` with no number is `make -j` with no limit. Every
+      # file compiled at once, the runner ran out of memory and was shut
+      # down 2 minutes in, and the run then hung until cancelled at 35
+      # minutes; build and sign never ran. Same cause and same fix as
+      # tests.yml (patch 170): one compiler per 2 GB of available
+      # memory, at most nproc, at least 1, and the numbers printed.
+      - name: Runner size and build parallelism
+        run: |
+          echo "nproc: $(nproc)"
+          free -h
+          avail_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+          by_mem=$(( avail_kb / (2 * 1024 * 1024) ))
+          jobs=$(nproc)
+          if [ "$by_mem" -lt "$jobs" ]; then jobs=$by_mem; fi
+          if [ "$jobs" -lt 1 ]; then jobs=1; fi
+          echo "compilers at once: ${jobs} (by memory: ${by_mem}, by processors: $(nproc))"
+          echo "BUILD_JOBS=${jobs}" >> "$GITHUB_ENV"
+
+      - name: Build
+        timeout-minutes: 20
+        run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --parallel
-          ctest --test-dir build --output-on-failure
+          cmake --build build --parallel "$BUILD_JOBS"
+          echo "Memory after the build:"
+          free -h
+
+      - name: Tests
+        timeout-minutes: 20
+        run: ctest --test-dir build --output-on-failure
 
   build:
     needs: tests
