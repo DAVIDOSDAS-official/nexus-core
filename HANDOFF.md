@@ -81,6 +81,37 @@ Fedora versions: 43 44".
   (ctest-0.2.34-20261208-081630.log) and sanitizer
   (ctest-0.2.34-san-20261208-082153.log, 0 sanitizer reports).
   check-shell-quoting 0.
+- **Image (8 Dec, Pop!_OS + podman):** `localhost/nexus-os:f45-kde`
+  rebuilt alone from 872b598 (image c3cbd711b05e, `nexus 0.2.34
+  (872b598)`, f45-build-kde-0.2.34-20261208-084636.log).
+- **doctor --apply in a throwaway container: Passed**
+  (f45-doctor-apply-container-0.2.34-20261208-091803.log,
+  f45-doctor-report-container-0.2.34-20261208-091902.log). The
+  stand-in rpm-ostree now reads its options the way libostree does, and
+  refuses the old `--replace=rootflags=subvol=root,...` ("No karg
+  'rootflags=subvol' found"), which the 0.2.33 one let through.
+  - Report only, with the VM's kernel command line put over
+    /proc/cmdline: the Move finding and the "already on the kernel
+    command line" finding are both shown; nothing changed.
+  - --apply: `rpm-ostree kargs --delete=rootflags=subvol=root
+    --append=rootflags=subvol=root,compress=zstd:1`, asked after the /
+    line was already out; saved arguments end `rootflags=subvol=root,compress=zstd:1`
+    with one rootflags=; the same with appends applied first. The undo
+    command, run exactly as printed, gives back the old arguments and
+    the old fstab byte for byte.
+  - No rootflags= yet: `--append` only; undo `--delete`.
+  - rpm-ostree refuses: exit 1, fstab back byte for byte.
+  - Options already on the kernel command line: --apply comments out
+    the line, asks rpm-ostree for nothing.
+  - compress=lz4: left, nothing asked, fstab unchanged.
+  - `nexus history`: every run with its undo and outcome.
+- **NoApplyChangesNothing on an overlay root: Passed** (in the 0.2.34
+  container as uid 1000, / an overlay; reduced check, the image has no
+  strace; 77 commands; noapply-in-f45-container-0.2.34-20261208-091933.log).
+  The same test on the 0.2.33 image fails with "FAILED: nexus doctor /
+  asked a tool to change something: rpm-ostree kargs"
+  (noapply-in-f45-container-0.2.33-20261208-092051.log), as the review
+  said.
 - **Not tested:** `sudo nexus doctor --apply` on a real installed btrfs
   machine followed by a restart. Only that shows what the real
   rpm-ostree does with the --delete/--append call.
