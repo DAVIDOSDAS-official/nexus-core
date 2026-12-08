@@ -42,6 +42,7 @@
 #include <nexus/system/portage_source.hpp>
 #include <nexus/system/process.hpp>
 #include <nexus/system/profile_file.hpp>
+#include <nexus/system/root_fstab.hpp>
 #include <nexus/system/protection.hpp>
 #include <nexus/system/rollback.hpp>
 #include <nexus/system/rpm_database.hpp>
@@ -133,6 +134,7 @@ int main(int argc, char** argv) {
 {"parseResolvectl", [](S s){ ns::parseResolvectl(s); ns::parseResolvConf(s); ns::parseLinks(s); ns::parseRouteDev(s); ns::parseMullvadLockdown(s); }, {"Global\n  Protocols: +LLMNR\nLink 2 (wlan0)\n  Current DNS Server: 10.2.0.1\n  DNS Servers: 10.2.0.1 fe80::1%2\nnameserver 1.1.1.1\n1.1.1.1 dev wg0 src 10.2.0.2\n"}},
 {"parsePins", [](S s){ ns::parsePins(s); }, {"docker.io/library/caddy:2 docker.io/library/caddy@sha256:ab\n# c\n"}},
 {"parseChrony", [](S s){ ns::parseChronyOffset(s); ns::chronyFollowsServer(s); ns::parseRtcSinceEpoch(s); ns::parseSysctlInt(s); ns::parseHumanSize(s); ns::localeConfLang(s); }, {"System time     : 0.000012 seconds slow of NTP time\n", "95.4G", "LANG=en_US.UTF-8\n"}},
+{"planRootFstab", [](S s){ for (const auto& p : {ns::planRootFstab(s, s, "d"), ns::planRootFstab(s, "rootflags=subvol=root", "d"), ns::planRootFstab("UUID=1 / btrfs subvol=root,compress 0 0\n", s, "d")}) { if (p.rootflags.find_first_of(" \t\n\"'") != std::string::npos) std::abort(); } }, {"UUID=30c8 / btrfs subvol=root,compress=zstd:1,ro 0 0\nUUID=2 /home btrfs subvol=home 0 0\n", "root=UUID=30c8 rootflags=subvol=root rw"}},
 {"specs", [](S s){ ns::parseCpuCores(s); ns::parseCpuModel(s); ns::parseUptimeSeconds(s); std::uint64_t a = 0, b = 0; ns::parseMemKiB(s, a, b); }, {"model name\t: Intel(R) N4020\nprocessor\t: 0\ncpu cores\t: 2\nMemTotal: 3800000 kB\nMemAvailable: 100 kB\n", "12345.67 9.9\n"}},
 {"printable", [](S s){ auto p = ns::printable(s); for (unsigned char c : p) if (c == 0x1b || c == 0x07) std::abort(); ns::shellQuote(s); ns::urlEncode(s); ns::isPackageName(s); }, {"a\x1b]52;c;x\x07 \xe2\x80\xae b"}},
 {"parseLanguagePacks", [](S s){ ns::parseLanguagePacks(s); }, {"langpacks-sr.noarch  4.2-1.fc44  fedora\nlangpacks-core-font-sr.noarch 1 2\n"}},

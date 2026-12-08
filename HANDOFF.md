@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 1 December 2026. Paste this at the start of a new session; it is
+Updated 8 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.26** (patches 1–159). **912 automated tests**: 907 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (6 Dec, on Pop!_OS, branch specs-fixes). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.34** (patches 1–169). **934 automated tests**: 929 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (8 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,591 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 169 (0.2.34, branch f45): fixes from the cloud review (`/code-review ultra`, PR #10).** By Claude, 8 Dec. Committed locally, not pushed.
+- **`sudo nexus doctor --apply` could never work on btrfs (fixed).** It
+  asked `rpm-ostree kargs --replace=rootflags=subvol=root,compress=zstd:1`.
+  rpm-ostree reads an '=' in the value as KEY=OLD=NEW, looks for a
+  "rootflags=subvol" and fails; doctor then put fstab back and exited 1.
+  Now one call: `rpm-ostree kargs --delete=rootflags=<old>
+  --append=rootflags=<new>` (only `--append` when there was none); the
+  undo is the reverse. The 0.2.33 container check missed it because its
+  stand-in rpm-ostree accepted anything. **The installer was not
+  affected:** `ostree admin instutil set-kargs --replace` takes
+  everything after the first '=' as the value (the Asus install of 7 Dec
+  shows it working), so it is unchanged.
+- **Values are checked, not only names.** A value btrfs does not take
+  (compress=lz4, discard=on, commit=30s) on the kernel command line
+  stops the root mount at the next start, as an unknown option does.
+  Only compress/compress-force no|lzo|zlib[:1-9]|zstd[:1-15], discard
+  sync|async, commit 1-300, space_cache v2 and a numeric subvolid are
+  moved; anything else is left and reported. C++ and the installer's
+  %post alike.
+- **0.2.33's "no false warning" was wrong and is undone.** On a remount
+  through the new mount API the overlay refuses every filesystem option,
+  also one the kernel already mounted the disk with. So a / line whose
+  options are all on the kernel command line still fails
+  systemd-remount-fs: doctor reports it again, and --apply comments
+  the line out without touching the kernel arguments (as the installer
+  always did). The header's explanation is corrected; the Leave text
+  says "refuses", not "may refuse".
+- **Plain `nexus doctor` no longer runs `rpm-ostree kargs`.** The
+  report reads /proc/cmdline; only --apply reads the saved arguments
+  (and refuses if it cannot). On an overlay root (a container, a
+  booted Nexus) the NoApplyChangesNothing test counted that call as
+  asking for a change; here it passed only because Pop!_OS's / is not
+  an overlay.
+- **ISO builder:** the on-exit cleanup also removes the work folder
+  (the extracted installer, up to several GB) and the rendered config
+  when a later step fails; CLEAN=no keeps them.
+- **doctor reads files with the CLI's capped `readWholeFile`** (4 MiB,
+  0.1.84 outside review) instead of a new uncapped copy.
+- **Not changed:** the review's suggestion to build the helper image
+  straight into root's storage (saves minutes per ISO build; not a bug,
+  and it changes how the builder starts).
+- **Tests:** `RootFstabTest.UnknownValuesAreNeverMoved` (new);
+  `InstallerMovesRootOptionsToKernelArgs` gets compress=lz4 and
+  discard=on,commit=30s cases (and fails without the value check);
+  `InstallerBuildStopsWhenBuilderFails` gets case 9 (a later step fails:
+  work folder and helper image removed; fails without the cleanup).
+  ctest 934: 929 passed, 5 skipped, 0 failed, normal
+  (ctest-0.2.34-20261208-081630.log) and sanitizer
+  (ctest-0.2.34-san-20261208-082153.log, 0 sanitizer reports).
+  check-shell-quoting 0.
+- **Image (8 Dec, Pop!_OS + podman):** `localhost/nexus-os:f45-kde`
+  rebuilt alone from 872b598 (image c3cbd711b05e, `nexus 0.2.34
+  (872b598)`, f45-build-kde-0.2.34-20261208-084636.log).
+- **doctor --apply in a throwaway container: Passed**
+  (f45-doctor-apply-container-0.2.34-20261208-091803.log,
+  f45-doctor-report-container-0.2.34-20261208-091902.log). The
+  stand-in rpm-ostree now reads its options the way libostree does, and
+  refuses the old `--replace=rootflags=subvol=root,...` ("No karg
+  'rootflags=subvol' found"), which the 0.2.33 one let through.
+  - Report only, with the VM's kernel command line put over
+    /proc/cmdline: the Move finding and the "already on the kernel
+    command line" finding are both shown; nothing changed.
+  - --apply: `rpm-ostree kargs --delete=rootflags=subvol=root
+    --append=rootflags=subvol=root,compress=zstd:1`, asked after the /
+    line was already out; saved arguments end `rootflags=subvol=root,compress=zstd:1`
+    with one rootflags=; the same with appends applied first. The undo
+    command, run exactly as printed, gives back the old arguments and
+    the old fstab byte for byte.
+  - No rootflags= yet: `--append` only; undo `--delete`.
+  - rpm-ostree refuses: exit 1, fstab back byte for byte.
+  - Options already on the kernel command line: --apply comments out
+    the line, asks rpm-ostree for nothing.
+  - compress=lz4: left, nothing asked, fstab unchanged.
+  - `nexus history`: every run with its undo and outcome.
+- **NoApplyChangesNothing on an overlay root: Passed** (in the 0.2.34
+  container as uid 1000, / an overlay; reduced check, the image has no
+  strace; 77 commands; noapply-in-f45-container-0.2.34-20261208-091933.log).
+  The same test on the 0.2.33 image fails with "FAILED: nexus doctor /
+  asked a tool to change something: rpm-ostree kargs"
+  (noapply-in-f45-container-0.2.33-20261208-092051.log), as the review
+  said.
+- **Not tested:** `sudo nexus doctor --apply` on a real installed btrfs
+  machine followed by a restart. Only that shows what the real
+  rpm-ostree does with the --delete/--append call.
+
+**Patch 168 (0.2.33, branch f45): fixes from the local code review of the branch.** By Claude, 7 Dec. Committed locally, not pushed. `/code-review` (local) read the whole branch against main; these are the findings David asked to fix.
+- **`sudo nexus doctor --apply` now writes /etc/fstab first, then the
+  kernel arguments.** Before, it changed the kernel arguments first.
+  rpm-ostree makes a new boot entry for them and may copy /etc into it
+  at that moment, so an fstab written afterwards could have stayed in
+  the old entry and the / line would be back after the restart. If the
+  kernel arguments cannot be changed, the old fstab is put back. A run
+  cut off between the two leaves the / line commented out with
+  compression still off, which is how the machine runs already, minus
+  the failed service.
+- **Planned from the saved kernel arguments** (`rpm-ostree kargs`),
+  the ones `--replace`/`--append` edit, not /proc/cmdline (this
+  start's, which differs after a rootflags= typed at the boot menu or
+  with an update waiting). If they cannot be read, --apply changes
+  nothing.
+- **fstab written safely:** the new file is forced to disk before it
+  is renamed over the old one, then /etc is synced, so a power cut
+  cannot leave an empty fstab; a failed chmod is no longer hidden.
+- **Recorded in `nexus history`**, with the undo command, in root's log.
+- **Mount flags no longer block the fix:** noatime, relatime, nodev,
+  nosuid, noexec, nofail, noauto, _netdev and the like count as
+  harmless (they are flags of the mount, set with mount_setattr, not
+  options the overlay sees), in system/root_fstab.cpp and in the
+  installer's %post alike. Before, `compress=zstd:1,noatime` was left
+  alone entirely. lazytime and sync stay off the list. Reasoned from
+  how libmount remounts, not tried on a machine.
+- **No false warning:** when every option on the / line is already on
+  the kernel command line, the remount passes; doctor no longer warns
+  (the installer still takes the line out, as upstream advises).
+- **--apply on a finding Nexus leaves alone** now says so, instead of
+  "there is none" right under the finding.
+- **ISO builder:** the helper image (a several-GB copy of the system
+  image) is removed on every exit, also when the build fails; before,
+  only a build that finished removed it. CLEAN=no keeps it.
+- **Tests:** `RootFstabTest.MountFlagsBesideBtrfsOptionsDoNotStopTheMove`
+  (new), option-list test widened; `InstallerMovesRootOptionsToKernelArgs`
+  gets a noatime,nofail case and now compares all three lists with the
+  C++; `InstallerBuildStopsWhenBuilderFails` gets case 8 (helper removed
+  from both storages on failure, kept with CLEAN=no). ctest 933: 928
+  passed, 5 skipped, 0 failed, normal
+  (ctest-0.2.33-20261207-175910.log) and sanitizer
+  (ctest-0.2.33-san-20261207-180433.log, 0 sanitizer reports).
+  check-shell-quoting 0.
+- **Image (7 Dec, Pop!_OS + podman):** `localhost/nexus-os:f45-kde`
+  rebuilt alone from 22021b5 (image 92183d3645c3, `nexus 0.2.33
+  (22021b5)`, f45-build-kde-0.2.33-20261207-181335.log).
+- **doctor --apply in a throwaway container of that image: Passed**
+  (stand-in rpm-ostree; log
+  f45-doctor-apply-container-0.2.33-20261207-*.log). Report only:
+  finding shown, nothing changed, no kernel-argument change asked. A
+  normal user: refused. Kernel arguments refused: fstab back byte for
+  byte, "nothing is changed". --apply: rpm-ostree asked
+  `kargs --replace=rootflags=subvol=root,compress=zstd:1` only after
+  the / line was already commented out; fstab 644 root, backup equal
+  to the old file, no fstab.nexus-new left. `nexus history` shows
+  both runs with their undo and outcome ("failed, fstab put back",
+  "changed, restart to finish"). Second run: nothing to do.
+  `noatime,nofail` beside compress: moved. Options already on the
+  kernel command line: no warning. Exit code when the kernel-argument
+  change fails, captured directly (`$?`, no pipe): **1**, with fstab
+  identical to before (f45-doctor-apply-exitcode-0.2.33-20261207-183252.log).
+- **Not tested:** `sudo nexus doctor --apply` on a real installed
+  btrfs machine followed by a restart (the order change above is
+  exactly what that test would show).
+
+**Patch 167 (no version change, branch f45): Phase D, real hardware (Asus): Passed.** Reported by David, 7 Dec; recorded by Claude. Notes only.
+- **ISO:** the 0.2.32 local test ISO (sha256 starts 2646a13e).
+- **Install:** fresh install, Installation Destination on Automatic
+  with "Free up space", encryption on.
+- **Secure Boot: enabled** (`mokutil`: SecureBoot enabled; the
+  firmware's factory keys had been restored first).
+- **`systemctl --failed`: 0 units.**
+- **`nexus doctor`: all ok.** Two warnings, both expected: no time
+  zone picked, and updates (the image is local, so there is nowhere
+  to check for updates).
+- **Not a Nexus bug:** the first USB write failed because `dd` was
+  pointed at the partition `/dev/sda1` instead of the whole stick
+  `/dev/sda`. The stick then had a GPT inside a partition and the
+  machine stopped at a GRUB prompt. Writing to `/dev/sda` fixed it.
+- **F45-6 (the / line fix) on real hardware: Passed** (David, 7 Dec,
+  same install). Automatic chose btrfs.
+  - `findmnt /sysroot`: `btrfs ro,relatime,seclabel,compress=zstd:1,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/root`,
+    so compression is on.
+  - `/proc/cmdline` ends `rootflags=subvol=root,compress=zstd:1 rw`.
+  - `/var/log/nexus-install-root-fstab.log`: "verdict: move --
+    compress=zstd:1", "set-kargs
+    --replace=rootflags=subvol=root,compress=zstd:1 -> 0", "fstab: /
+    line commented out".
+  - `systemctl --failed`: 0 (systemd-remount-fs included).
+  - The security ledger marks F45-6 Closed.
+- **Seen, not investigated:** `rhgb quiet` appears twice on the kernel
+  command line. The machine starts normally; the cause is not yet
+  known.
+
+**Patch 166 (0.2.32, branch f45): the / line in fstab on btrfs installs; image ID and layers in nexus-build.txt.** By Claude, 7 Dec. Committed locally, not pushed.
+- **Installer:** a new kickstart %post (log
+  /var/log/nexus-install-root-fstab.log). When the / line has
+  filesystem options beyond ro/rw/defaults/x-* and they are btrfs
+  options on a fixed list, it moves them to rootflags= (`ostree admin
+  instutil set-kargs --merge --replace=` or `--append=`) and then
+  comments the / line out with a dated note. The subvolume must
+  already be what the kernel mounts. Anything else (xfs, no / line,
+  an option off the list, a conflict, two differing boot entries) is
+  left as it is and logged. fstab changes only if the kernel
+  arguments did.
+- **Installed machines:** `nexus doctor` shows a "Root mount" finding
+  where / is an overlay (composefs) and the / line has such options,
+  naming the new rootflags=. `sudo nexus doctor --apply` (new; it
+  fixes only this) runs `rpm-ostree kargs`, then writes /etc/fstab
+  whole with the old one kept as /etc/fstab.before-nexus-<time>, and
+  prints the undo command. It takes effect at the next start; the
+  previous boot entry stays in the menu. Without --apply nothing
+  changes. The rules are in system/root_fstab.cpp; the %post has the
+  same rules in Python.
+- **nexus-build.txt:** also the image ID (config digest), the number
+  of layers, a sha256 of the layer diff_id list, and the list itself.
+  These survive re-packing, unlike the manifest digest (patch 165).
+  The comment in build-installer.sh gives the commands that read the
+  same values on the installed system.
+- **Patch 165 corrected:** anaconda-46.6 is in Fedora 46, the
+  development release (F45 shipped 3 Nov), not a released Fedora;
+  what 46.6 writes and whether F45 gets it are not known.
+- **Tests:** `RootFstabTest.*` (10 unit tests: the VM's btrfs fstab
+  moves compress=zstd:1 and leaves /home; xfs fine; no / line;
+  already in rootflags=; append; subvol not on the command line;
+  conflict; off-list options; odd input; the lists);
+  `InstallerMovesRootOptionsToKernelArgs` (runs the %post, taken from
+  the parsed TOML, on fake fstabs and boot entries with a stub
+  `ostree`: 10 checks; broken copies of the %post (ostree failure
+  ignored, subvol check removed, compress treated as generic,
+  noatime added to the list) all fail it); a ParserFuzz entry.
+  ctest 932: 927 passed, 5 skipped, 0 failed, normal and sanitizer
+  builds (0 sanitizer reports). Ledger F45-6.
+- **Image:** `localhost/nexus-os:f45-kde` rebuilt alone from 8bc2c4d
+  (`--target desktop`, NEXUS_PROFILE=kde), image ed04eb32bd1d,
+  `nexus 0.2.32 (8bc2c4d)` (f45-build-kde-0.2.32-20261207-145216.log).
+- **doctor in a throwaway container of that image: Passed.** / is an
+  overlay there; the VM's fstab, its kernel command line
+  (`rootflags=subvol=root`, bind-mounted over /proc/cmdline) and a
+  stand-in `rpm-ostree`. Report: the Root mount finding names
+  rootflags=subvol=root,compress=zstd:1, nothing changed (rpm-ostree
+  only asked `status`, by the update check). As a normal user,
+  --apply refuses. As root: `rpm-ostree kargs
+  --replace=rootflags=subvol=root,compress=zstd:1`, the / line
+  commented out with the note, /home and the rest unchanged, 644 root,
+  backup kept, undo printed. doctor again: no finding, "Nothing for
+  --apply to change".
+- **Not tested:** an install from a 0.2.32 ISO on btrfs (2-disk VM);
+  `sudo nexus doctor --apply` on the existing btrfs VM and a restart
+  (then `systemctl is-failed systemd-remount-fs` should say active,
+  and `findmnt -no OPTIONS /sysroot` should show compress=zstd:1);
+  the VM-side layer check.
+
+**Patch 165 (no version change, branch f45): first F45 install from the local ISO; systemd-remount-fs fails on btrfs installs.** By Claude, 7 Dec. Notes only; the fix is patch 166.
+- **Passed** (David, VM, 2 disks, ISO from the 0.2.31 tooling, image
+  ce523b1): installs encrypted (LUKS2 on vda3, vdb untouched);
+  "Encrypt my data" ticked on arrival; the installer waited for Begin
+  Installation; /etc/yum.repos.d empty (the builder's helper is not
+  what got installed); 0.2.28 (ce523b1), VERSION 45.
+- **Failed:** systemd-remount-fs.service, "mount: /: fsconfig() failed:
+  overlay: No changes allowed in reconfigure". The / line Anaconda
+  45.30 wrote: `UUID=… / btrfs subvol=root,compress=zstd:1,ro,…`.
+  The upgraded VM (Preview 4 / F44, rebased to F45) has 0 failed units.
+- **Cause** (accepted by David from the error and upstream, without the VM test): / is a composefs overlay (on since
+  Fedora 42), so systemd-remount-fs remounts the overlay with the
+  fstab options. A btrfs-only option that is not already on the kernel
+  command line (here compress=zstd:1; subvol=root is in rootflags=)
+  goes to the overlay through fsconfig(), which refuses it. `ro` alone
+  passes. Known upstream: rhbz 2348934 (closed 26 Nov 2026 as a
+  duplicate of 2332319). 2332319 ("Switch from /etc/fstab to root=
+  and rootflags=") is closed with "Fixed In Version:
+  anaconda-46.6-1.fc46"; its Bodhi update FEDORA-2026-e94868f585 was
+  pushed on 11 Nov 2026 to Fedora 46, which is the development release
+  (Fedora 45 came out on 3 Nov), not a released Fedora. Not known: what
+  46.6 writes exactly (the bug does not say), and whether Fedora 45
+  gets it; F45's Anaconda is 45.30 and has the old behaviour. Ravier,
+  26 Nov: "Existing systems will not be automatically fixed". Side effect: compression on / (and /var) is
+  not on, because the remount that would set it fails.
+- **Why only this VM:** with 2 disks, Nexus's %pre leaves the disk to
+  the Installation Destination screen, and Anaconda's own default is
+  btrfs with compress=zstd:1. With one disk the kickstart says
+  `autopart --type=lvm` (xfs, no btrfs options), and next to another
+  system it is xfs too. So it is the disk layout, not F44 vs F45: an
+  F44 btrfs install has the same / line and should fail the same way.
+  Existing machines upgrading to F45 are hit only if they were
+  installed on btrfs through that screen. To confirm in both VMs:
+  `cat /etc/fstab; cat /proc/cmdline; findmnt -no FSTYPE,OPTIONS /sysroot; systemctl is-failed systemd-remount-fs`.
+- **Proposed fix (done in patch 166):** a kickstart %post that, only
+  when the / line has filesystem options beyond ro/rw/defaults/x-*,
+  moves them into rootflags= (`ostree admin instutil set-kargs
+  --merge --replace=rootflags=…`, the call the keymap %post already
+  makes) and comments out the / line with a dated note, following
+  the upstream advice in 2332319. Test: run the %post on fake fstabs with a stub `ostree`
+  (btrfs line moved, xfs/LVM line untouched, no / line untouched).
+  Existing machines: a `nexus doctor` finding with the same change
+  behind `--apply`, never automatic.
+- **Digest mismatch explained:** installed 75f122a5… vs
+  nexus-build.txt 5079dc8f…. nexus-build.txt records the manifest
+  digest of the image in the user's podman storage. The image is then
+  re-packed twice: `podman save | sudo podman load` into root's
+  storage, and the builder's copy into the ISO (layers compressed
+  again). Each writes a new manifest, so a new digest; the files
+  inside (the layers' content, diff_ids) are the same. Proposed: also
+  record the image ID (config digest) and layer diff_ids in
+  nexus-build.txt, which survive re-packing (done in patch 166). The
+  re-packing explanation itself is not verified on the VM yet.
+
+**Patch 164 (0.2.31, branch f45): the ISO builder gets its own AppArmor profile on Pop!_OS 26.04.** By Claude, 7 Dec. Committed locally, not pushed.
+- Found: the F45 ISO build (a4b98b1) got past the package lookup and
+  failed in the `build` pipeline's org.osbuild.rpm stage: "mount:
+  /run/osbuild/tree/dev: permission denied", after fchownat()
+  "Operation not permitted" (log
+  ~/Documents/nexus-test-logs/f45-iso-kde-0.2.30-20261207-115228.log).
+- Not the helper (patch 163): in image-builder 87.0.0 the build root
+  is `BuildrootFromPackages` (pkg/image/anaconda_container_installer_
+  legacy.go → addBuildBootstrapPipelines → manifest.NewBuild), filled
+  by org.osbuild.rpm and run on the builder container itself ("Build
+  root: <host>"; the manifest asks for org.osbuild.fedora45, osbuild
+  193 uses the host runner, CentOS Stream 10 → org.osbuild.centos9).
+  `--build-container` is only the solver's root (bib_legacy.go).
+- Cause: Pop!_OS 26.04's apparmor 5.0.2 enforces
+  /etc/apparmor.d/bwrap-userns-restrict: profile `bwrap` attaches to
+  /usr/bin/bwrap and runs its children as `unpriv_bwrap` (`audit deny
+  capability`). A --privileged podman container has no profile, so the
+  rule reached bwrap inside the builder, and osbuild runs every stage
+  through bwrap. Kernel log of the build: 10 unpriv_bwrap denials
+  (setuid, chown, sys_resource). Ubuntu 24.04's apparmor 4.0.1 (CI)
+  has no such profile. Confirmed by David (7 Dec) with the 3-case test
+  in the pinned builder: plain mount OK, /usr/bin/bwrap mount FAILED,
+  copied bwrap OK; kernel `profile="unpriv_bwrap" comm="mount"
+  capability=21 sys_admin`.
+- Fix (narrow): `image/apparmor/nexus-iso-builder`, a profile for the
+  builder container only, whose exec rule is `ix`: bwrap and all it
+  starts stay in it with the container's own (full) permissions. It
+  attaches to no path. `image/installer/apparmor-builder.sh`
+  (needed/load/unload) loads it with `sudo apparmor_parser -r` only
+  when `bwrap`/`unpriv_bwrap` are loaded
+  (/sys/kernel/security/apparmor/policy/profiles), build-installer.sh
+  passes `--security-opt apparmor=nexus-iso-builder` (podman 5.7
+  applies an explicit profile to a privileged container:
+  setupApparmor), and removes it (`-R`) right after the builder, also
+  on failure or when stopped (EXIT trap). Says on screen what it
+  loads and that it removed it. Host profiles are never edited,
+  unloaded or disabled. CI and other hosts: unchanged.
+  `image/installer/apparmor-mount-check.sh`: the 3-case test under the
+  profile (needs sudo; PASSED only with all three mounts OK and the
+  container and bwrap's child both labelled nexus-iso-builder).
+  Ledger F45-5.
+- Tests: `InstallerBuilderAppArmorOnlyWhereBwrapIsRestricted`
+  (detection: Pop!_OS 26.04 and bwrap-only lists → needed; Ubuntu
+  24.04's profiles and no AppArmor → not; the profile: one, no path,
+  `ix`, no transition or deny (checked to fail with a `pix ->` rule
+  and with `audit deny capability`), compiles with apparmor_parser
+  5.0.2 (-Q, no kernel load); apparmor_parser only given this file);
+  `InstallerBuildStopsWhenBuilderFails` cases 4-7 (no restriction: no
+  profile, no --security-opt; restriction: load, builder under it,
+  removal after the failure; load fails: stop before building; killed
+  during the build: still removed -- fails with the trap taken out).
+- Verified: ctest 921, 916 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.31-20261207-123159.log); then the sanitizer
+  build: the same, no sanitizer reports (ctest-0.2.31-san-20261207-123705.log); check-shell-quoting 0.
+- **Not run:** apparmor-mount-check.sh and the ISO build (sudo).
+- Incident (no harm): while editing a test, a heredoc in my edit
+  command ended early and its remaining lines ran as shell commands
+  with empty variables, among them `chmod +x /*`, `mkdir /aa-none`,
+  `touch /aa-bwrap/...`. All were refused (no root); checked: nothing
+  at / changed or was created. Edits are now made from files, not
+  nested heredocs.
+
+**Patch 163 (0.2.30, branch f45): the F45 ISO builder finds Fedora's repositories; a failed build stops instead of hanging.** By Claude, 7 Dec. Committed locally, not pushed.
+- Found: the local F45 ISO build (bb8034f, David, 7 Dec) stopped in
+  bootc-image-builder with "NoReposError: There are no enabled
+  repositories / cannot build manifest: cannot depsolve", then hung
+  until stopped by hand (log
+  ~/Documents/nexus-test-logs/f45-iso-kde-0.2.29-20261207-101450.log).
+- Cause, checked: the builder looks up the installer's packages in the
+  image's repo files, and osbuild's solver reads them only from
+  `<root>/etc/yum.repos.d` (osbuild/solver/dnf.py and dnf5.py). Fedora
+  45 moved them to `/usr/share/dnf5/repos.d`
+  (RelocateRpmRepoConfigsToUsr); in f45-kde `/etc/yum.repos.d` is
+  empty and the 11 files are in /usr/share. Same in the pinned builder
+  (image-builder 87.0.0, osbuild 193, built from bootc-image-builder
+  6b82cb7, 9 Nov), today's quay.io latest (b928804c..., osbuild 196)
+  and the nightly from osbuild main (ghcr.io bd0eda0d..., osbuild 197,
+  4 Dec), and in osbuild's main branch source. No upstream issue or
+  fix found. So no newer digest helps: the pin is unchanged.
+  (rpm-ostree had the same bug, Fedora bz 2519713, fixed in August;
+  that is why add-ons work on F45.)
+- Fix, without changing the Nexus image: the builder's own
+  `--build-container` option. In 87.0.0 (cmd/image-builder/
+  bib_legacy.go, manifestForLegacyISO) the build container is used
+  only as the root the solver runs in; the installed payload is still
+  the image named last. build-installer.sh builds
+  `localhost/nexus-iso-buildroot:<tag>` from
+  `image/installer/Containerfile.buildroot`: the image plus copies of
+  its .repo files in /etc (`image/installer/repos-for-builder.sh`,
+  which never overwrites a file already there and fails if no repo
+  file results). Built locally, handed to root's storage like the
+  image, never pushed, removed by CLEAN. nexus-build.txt names it.
+  Count Me: the copies are made from the image's files, which
+  nexus-countme-off already set to countme=0 (checked: none has
+  countme=1, all identical to /usr/share's); they exist only in the
+  helper, so nothing installed and no Count Me step changes.
+- Checked with the pinned builder's own solver
+  (`osbuild-depsolve-dnf`, unprivileged, no sudo), against the
+  repo/key files of f45-kde and of the helper: the image as it is
+  gives exactly "NoReposError ... no enabled repositories"; the helper
+  resolves 524 packages, anaconda/anaconda-core/anaconda-gui 45.30,
+  from fedora, updates and fedora-cisco-openh264.
+- The hang: with output piped (`| tee log`) but the keyboard a
+  terminal, the script gave `sudo podman run` `-i` (only "-it with a
+  terminal on both" was handled), which hands the terminal to the
+  builder; podman waits on it after the builder has exited. On the
+  Acer (terminal on both) and in CI (no terminal) this never came up.
+  Now: `-it` with a terminal on both, otherwise no `-i` and stdin
+  from /dev/null. The exact podman internals were not traced (running
+  the builder rootless to reproduce needed a privileged container and
+  was not done); the test reproduces the mechanism.
+- Tests: `InstallerBuilderFindsFedora45Repos` (F45 layout copied byte
+  for byte, same name in /etc kept, F44 layout untouched, nothing at
+  all refused, wiring), `InstallerBuildStopsWhenBuilderFails` (runs
+  build-installer.sh with stand-ins for sudo/podman/df/ISO tools in a
+  terminal made by script(1): piped output, terminal on both, no
+  terminal; each stops with "The build did not finish" and a non-zero
+  exit, the builder gets no -i unless both are terminals, the helper
+  is passed as --build-container with the image last; self-test: the
+  stand-in hangs on -i with a terminal. Run against 0.2.29's script it
+  fails: "did not finish within 60 seconds"). Skipped (77) without
+  script(1).
+- Verified: ctest 920, 915 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.30-20261207-111837.log); then
+  the sanitizer build: the same, no sanitizer reports
+  (ctest-0.2.30-san-20261207-112340.log); check-shell-quoting 0.
+- **Not run:** the ISO build (David's sudo). Not known yet: whether
+  the rest of the build (osbuild stages, anaconda on F45, branding,
+  the install.img step of patch 161) works on F45. installer-iso.yml
+  gets the same helper (no workflow change needed); not run in CI.
+- **Open (found here, not fixed):** the pinned skopeo digest
+  (`SKOPEO=quay.io/skopeo/stable@sha256:ed369b58...`) is gone from
+  quay.io ("manifest unknown"). Only the PULL=yes fallback, when
+  podman's download breaks off and the system has no skopeo with
+  --retry-times, uses it; local (PULL=no) and CI builds do not.
+
+**Patch 162 (0.2.29, branch f45): a local test ISO can be built again.** By Claude, 7 Dec. Committed locally, not pushed.
+- Found: `IMAGE=localhost/nexus-os:f45-kde PULL=no ./image/build-installer.sh`
+  (David, 7 Dec, at 7f32b65) stopped with "The installer config still
+  has a placeholder; refusing." The placeholder is `@NEXUS_IMAGE@` in
+  image/config-installer.toml: the CI build (installer-iso.yml, a
+  verified ghcr.io image) fills it with the image name in the %post
+  that makes installs require signed updates. For a localhost image
+  the script instead ran `sed '/^%post/,/^%end/d'`, which (a) left the
+  placeholder in a comment near the top of the file, so the check
+  refused every local build since 0.1.8, and (b) would have deleted
+  every %post (hostname, keyboard, the nochroot one), so a VM test of
+  that ISO would not have tested what users get.
+- Fix: `image/installer/render-config.sh` fills the config. Published
+  image: placeholder replaced, and the signing %post must name the
+  image (refused otherwise, as before). Local image: only the %post
+  block that names the placeholder is left out, every other block
+  kept; refused if there is not exactly one such block, if a %post has
+  no %end, or if a placeholder is left anywhere. An image name with
+  anything but letters, digits and `._/:@-` is refused. The comment no
+  longer spells out the placeholder. build-installer.sh says "This ISO
+  is for a VM test only. Do not publish it." and nexus-build.txt gets
+  "local test: yes -- for a VM test only, do not publish".
+- Test `InstallerConfigFilledForLocalAndPublished` on the real config:
+  local removes exactly the 3 signing lines; published changes exactly
+  the bootc switch line; qcow2 config unchanged; 8 refusals write
+  nothing; self-test: the old sed's output fails. Both renders parse
+  as TOML. docs/SECURITY-LEDGER.md P5-3.
+- Verified: ctest 918, 913 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.29-20261207-083656.log); then
+  the sanitizer build: the same, no sanitizer reports
+  (ctest-0.2.29-san-20261207-084158.log); check-shell-quoting 0.
+- **Not run:** the ISO build itself (needs David's sudo). The images
+  were not rebuilt: nothing in them changed (f45-kde c72e719d0b5b
+  still reports 0.2.28 (ce523b1), which is right for the ISO test).
+  Everything under patch 161's "Not verified" still stands.
+
+**Patch 161 (0.2.28, branch f45): installer: "Encrypt my data" ticked by default; it waits for "Begin Installation".** By Claude, 6 Dec. The Preview 5 installer plan, items 1 and 2 ("Preview 5 (David, 3 Dec)" under Next). Committed locally, not pushed.
+- **Re-checked against Anaconda 45.30** (anaconda-gui/-core
+  45.30-1.fc45, in a fedora:45 container, 6 Dec): one
+  `encryptionCheckbox` in storage.glade, no `active` property; the file
+  ships as /usr/share/anaconda/ui/spokes/storage.glade and Anaconda
+  reads UI files from /usr/share/anaconda/ui/ first
+  (UIObject._findUIFile); the storage spoke only ever calls
+  `set_active(True)` (when the request is already encrypted), so
+  unticking works. `inst.pauseatsummary`: in anaconda_options.txt,
+  parsed as `--pauseatsummary`, passed by /usr/bin/anaconda into
+  `set_runtime_install_session`, and the GUI hub auto-continues only
+  when it is not set. Plan unchanged.
+- **1. Encrypt my data.** New `image/installer/encrypt-by-default.py`:
+  adds `<property name="active">True</property>` to the one checkbox,
+  one line, the rest byte for byte; stops on a missing or doubled
+  checkbox, an `active` already there, or a file that does not parse.
+  build-installer.sh takes storage.glade from the ISO's own
+  images/install.img (unsquashfs; the older LiveOS/rootfs.img layout
+  through debugfs), patches it into product.img at the same path, and
+  stops ("Do not publish it") if any step fails. No copy in the repo.
+  New tools: `unsquashfs` (apt `squashfs-tools`), python3; added to
+  the tool check and to installer-iso.yml's apt line.
+- **2. inst.pauseatsummary.** build-installer.sh's menu edit moved into
+  `image/installer/boot-options.sh` (so it can be tested) and adds,
+  once each, `systemd.show_status=error rd.systemd.show_status=error
+  inst.pauseatsummary` to the install entries only (not basic
+  graphics, not rescue). The UEFI menu's check now requires the pause
+  too; the build prints "Boot menus with Nexus's options (quiet, pause
+  at summary): N of 3".
+- Tests: `InstallerEncryptMyDataTicked` (sample with 45.30's checkbox
+  object verbatim: one line added, in place, the label not mistaken
+  for the checkbox; refuses missing, twice, already active, not XML,
+  no file; checked that it fails with the "already active" guard
+  removed), `InstallerBootOptions` (install entries get all three once,
+  troubleshooting and other lines untouched, idempotent, partial entry,
+  missing file; self-test without the pause fails).
+  docs/SECURITY-LEDGER.md section 14 (P5-1, P5-2).
+- Verified: ctest 917 tests, 912 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.28-20261206-170741.log); then
+  the ASan+UBSan build: 917, 912 passed, 5 skipped, 0 failed, no
+  sanitizer reports (ctest-0.2.28-san-20261206-171309.log);
+  check-shell-quoting 0; installer-iso.yml parses.
+- **Images (6 Dec, Pop!_OS + podman, one at a time, from ce523b1):**
+  `localhost/nexus-os:f45-kde` c72e719d0b5b and
+  `localhost/nexus-os:f45-minimal` 2624cabd551a, both `nexus 0.2.28
+  (ce523b1)` (f45-build-kde-0.2.28-20261206-172104.log,
+  f45-build-minimal-0.2.28-20261206-172541.log). check-add-ons on
+  f45-minimal: all 7 can be installed, Count Me off
+  (f45-check-add-ons-minimal-0.2.28-20261206-180815.log). check-add-ons
+  was not re-run on this f45-kde (it passed on a1bee83's).
+- **Not verified:** an ISO built with this (build-installer.sh needs
+  sudo and xorriso/cpio/isomd5sum/mtools/squashfs-tools, none on this
+  Pop!_OS); the install.img layout of an F45 ISO; that the pinned
+  bootc-image-builder makes an F45 ISO at all. **Test needed** in a VM
+  with two disks: box ticked on arrival; untick + Done: no passphrase,
+  no encryption; Custom works; Reclaim space encrypts only the new
+  partitions; the installer waits at the summary with the account
+  filled in; basic graphics and rescue boot as before. Text-mode
+  installer: not covered.
+
+**Patch 160 (0.2.27, branch f45): main (0.2.26, patches 157–159) merged into f45.** By Claude, 6 Dec. Committed locally, not pushed.
+- `git merge origin/main` (main at cd21ecf, PR #9) into `f45`: no
+  conflicts. README.md line 9 keeps "Fedora 45" on f45; HANDOFF keeps
+  both histories (157–159 here, the f45 "Phase A" entry under "Next").
+- Version 0.2.27. The f45 work's comments said "0.2.26, the Fedora 45
+  move"; that number went to main's specs work, so they now say 0.2.27
+  (image/Containerfile, check-add-ons.sh, countme/nexus-countme-off,
+  signing/merge-policy.py, verify-packages.sh, rpm_version.{hpp,cpp},
+  pacman_source.cpp, tests/countme-check.sh, merge-policy-check.sh,
+  rpm_version_test.cpp, tests/CMakeLists.txt lines 137 and 144). No
+  code changed.
+- Verified: ctest 915 tests, 910 passed, 5 skipped, 0 failed
+  (~/Documents/nexus-test-logs/ctest-0.2.27-20261206-072633.log); then,
+  separately, the ASan+UBSan build: 915, 910 passed, 5 skipped,
+  0 failed, no sanitizer reports
+  (~/Documents/nexus-test-logs/ctest-0.2.27-san-20261206-073231.log);
+  check-shell-quoting 0.
+- **Image (6 Dec, Pop!_OS + podman):** `localhost/nexus-os:f45-kde`
+  rebuilt alone from a1bee83 (`--target desktop`, NEXUS_PROFILE=kde,
+  image 877b881c7760); `nexus --version` in it: `nexus 0.2.27
+  (a1bee83)`. check-add-ons: all 8 add-ons can be installed, Count Me
+  off (f45-build-kde-0.2.27-20261206-090326.log,
+  f45-check-add-ons-kde-0.2.27-20261206-112813.log). Exported with
+  `podman save --format oci-archive` to ~/vm/f45-kde.ociarchive,
+  3,188,186,112 bytes, sha256
+  15122b3857526433d08d8da606e8a516e7af16da91bc7e15535eb60a89d1dcce.
+- **Phase C, VM: Passed (David, 6 Dec).** Fresh 0.2.25 install ->
+  update to 0.2.26 -> `nexus setup codecs,gaming,development` ->
+  rebase to the f45-kde oci-archive above (0.2.27, a1bee83). On F45:
+  it boots; the 16 layered packages are kept; specs "Add-ons: codecs,
+  development, gaming"; 0 failed units; the countme timer masked; no
+  repository file with countme=1; boot-check "remembered as good".
+  Then `nexus rollback` to 0.2.26 on F44: the add-ons are read
+  correctly from the log 0.2.27 wrote. Then rolled forward to 0.2.27
+  again.
+- **The Acer's layered packages on F45: Passed (read-only, 6 Dec).**
+  In a throwaway fedora:45 container with RPM Fusion 45 free and
+  nonfree enabled, all 30 resolve under the same names (gcc-c++
+  aircrack-ng alsa-utils cmake cockpit cockpit-podman distrobox
+  gamemode gamescope gdb gobuster gstreamer1-plugin-libav
+  gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly
+  intel-media-driver isoimagewriter john ktouch libavcodec-freeworld
+  make mangohud mesa-vulkan-drivers ninja-build nmap plasma-nm-openvpn
+  python3-pip radare2 thunderbird wireguard-tools wireshark); none
+  missing or renamed. All 30 together solve with no problem (750
+  packages, answered no, nothing installed). Note: `john` in F45 is
+  still the fc43 build (1.9.0-12.fc43), not rebuilt, but installable.
+  (~/Documents/nexus-test-logs/f45-acer-packages-20261206-162452.log)
+- **Not tested:** real hardware; the F45 ISO and installer; the
+  minimal edition on F45 (not rebuilt from a1bee83).
+- **Open, not fixed (noted 6 Dec):**
+  - `sudo nexus setup X --apply` run twice on an add-on that is
+    already there writes two identical `[recorded]` rows
+    (cli/src/setup.cpp, the "already is what you asked for" branch,
+    records without reading root's log first). It should say the
+    add-on is already recorded and write nothing.
+  - `nexus history` prints a Flatpak's whole permission list on one
+    line.
+  - A rollback row in `nexus history` stays "[staged]" after the
+    restart into it.
 
 **Patch 159 (0.2.26, branch specs-fixes): add-ons already there are recorded; 0.2.25 reads the new log.** By Claude, 6 Dec.
 - **Already there.** On the Acer `nexus setup codecs` says "This machine
@@ -2641,6 +3226,119 @@ boot menu, gamecheck (Elden Ring, CS2, Fortnite).
 disk-password keymap fix (0.1.34 ISO, 5 Oct).
 
 ## Next
+
+**Fedora 45, Phase A (branch `f45`, 5 Dec, committed locally in two
+commits, not pushed; version bumped to 0.2.27 when main was merged in, patch 160).** `f45` was
+fast-forwarded to main's 478ae70 (README, Preview 4) first, so it
+carries that commit; README.md's "Fedora 44" line is "Fedora 45" on
+`f45` only. Items 1-5 of the proposal
+below, plus three problems the F45 build found that the research did
+not. Nothing was published; no tag anywhere was touched.
+
+*Changed:*
+- `image/Containerfile`: `ARG FEDORA_VERSION=45`. Count Me moved into
+  `image/countme/nexus-countme-off` (installed as
+  /usr/libexec/nexus/countme-off): every folder dnf5 reads
+  (/etc/yum.repos.d, /etc/distro.repos.d, /usr/share/dnf5/repos.d),
+  file by file, an empty folder skipped; fails if Count Me survives,
+  if a file cannot be read, or if there are no .repo files at all.
+- `image/check-add-ons.sh`: the same three folders, file by file.
+  Found on the way: its old `grep -ls ... /etc/yum.repos.d/*.repo`
+  exits 2 on an empty glob even when another file has countme=1, so
+  the check passed having read nothing (checked in fedora:45).
+- **Not in the proposal: `image/signing/merge-policy.py`.** Fedora 45
+  has no /etc/containers/policy.json (containers-common 0.70 ships
+  /usr/share/containers/policy.json, default accept-anything); both
+  builds stopped there with FileNotFoundError (failed closed). It now
+  starts from /etc if present, else /usr/share, and always writes
+  /etc/containers/policy.json, which containers/image reads first and
+  Nexus's rebase/doctor/update read. Ledger section 13, F45-1.
+- **Not in the proposal: rpm epoch rule (`system/src/rpm_version.cpp`).**
+  check-add-ons failed the `development` add-on on F45: "nothing
+  available provides cmake". F45's cmake-data needs
+  `emacs-filesystem >= 31.1` and F45 has `1:30.2`; rpm and dnf say
+  yes (epoch 1 beats an unnamed epoch, which is 0), Nexus dropped the
+  provided epoch and said no. Measured with rpm 6.1 and dnf5 on F45
+  using test packages (provider 2:1.0: `>= 1.1` met, `>= 0.9` met,
+  `= 1.0` not, `< 1.1` not). `compareRpmConstraint` now counts the
+  provided epoch. This is older than F45: it changes answers on F44
+  too, wherever a constraint names no epoch and the provider has one.
+  **pacman deliberately unchanged** (`pacman_source.cpp` keeps the old
+  rule): pacman's own behaviour was not measured; it is probably the
+  same mistake. Open item.
+- Lists regenerated: same packages for minimal, kde and showcase, 0
+  UNRESOLVED; the only diff is minimal.rpm.list losing a hand-written
+  "checked against Fedora 44" comment.
+- Docs re-checked and changed: README.md, CLAUDE.md, nexus-status.md
+  (Fedora 45), image/README.md (`fedora-bootc:45`, both examples run
+  on 45), image/verify-packages.sh (reads the version from the
+  Containerfile instead of 42), fedora-version-check.sh (section name).
+  Left as they are: comments recording what was checked on 44.
+  verify-packages.sh on 45 reports `plasma-workspace-wayland` and
+  `nikto` missing: missing on 44 too; its hand-kept list is stale.
+- Tests: `CountMeOffBothRepoFolders` (runs the old step: works on an
+  F44 layout, fails on F45; shows the old check's silent pass),
+  `SigningPolicyMergedOnBothLayouts` (fails on the old script),
+  `RpmVersionTest.AMissingEpochInAConstraintIsEpochZero`;
+  `ConstraintIsComparedAtItsOwnPrecision` changed for the epoch rule.
+- docs/SECURITY-LEDGER.md: section 13 (F45-1..3).
+
+*Verified (5 Dec, Pop!_OS + podman):*
+- ctest normal, before the epoch fix: 882, 0 failed, 5 skipped
+  (nexus-test-logs/ctest-0.2.25-f45-20261205-114443.log); sanitizer
+  build, same code: 882, 0 failed, 5 skipped
+  (ctest-san-0.2.25-f45-20261205-115027.log).
+- ctest normal, final code: **884, 0 failed, 5 skipped**
+  (ctest-0.2.25-f45b-20261205-142039.log). The two rpm-agreement
+  tests skipped here (no rpm) passed in a fedora:45 container, with
+  all RpmVersionTest (17/17).
+- Base stage on fedora-bootc:45: "Count Me: off (5 repository files
+  checked)" (f45-build-base-20261205-114437.log).
+- Both editions built on F45 (`localhost/nexus-os:f45-kde`,
+  `f45-minimal`): "Redistribution: Fedora packages only", splash in
+  the initramfs for 7.3.6-300.fc45, "Signing: ghcr.io/davidosdas-official
+  requires the Nexus key" from /usr/share/containers/policy.json.
+- check-add-ons, final code, images rebuilt one at a time:
+  **f45-kde: all 8 add-ons can be installed; f45-minimal: all 7**
+  (minimal offers no gaming, by design), exit 0, Firefox/NetworkManager
+  privacy ok, "Count Me off (dnf: countme = 0)"
+  (f45-check-add-ons-kde-20261205-144354.log,
+  f45-check-add-ons-minimal-20261205-145805.log). Before the epoch fix
+  development failed on both (cmake).
+- Signing on F45 (skopeo in fedora-bootc:45): /etc policy read first;
+  merged policy + /etc/containers/registries.d/nexus-core.yaml accepts
+  nexus-core:kde-0.2.25, refuses nexus-core-testing:unsigned-test.
+- Sanitizer build, final code: **884, 0 failed, 5 skipped**
+  (ctest-san-0.2.25-f45-final-20261205-150101.log).
+- The signature policy in the F45 image (and in 0.2.24 on F44):
+  default reject, `oci-archive`/`oci`/`containers-storage` accept
+  anything, only `docker` under ghcr.io/davidosdas-official needs the
+  key. The F45 image's skopeo copies an unsigned oci-archive under it.
+
+*Not verified:*
+- Anything on a booted F45 machine: install, upgrade from 0.2.25,
+  rpm-ostree layering of RPM Fusion add-ons, rpm-ostree/bootc reading
+  the merged policy (same library as skopeo, through
+  containers-image-proxy), Count Me silent on the network.
+- The ISO. pacman's epoch rule.
+
+*Publishing an F45 test build without moving :kde or :minimal (found,
+not run):* machines follow `ghcr.io/davidosdas-official/nexus-core`
+(the repository variable IMAGE_NAME is `nexus-core`; the
+`nexus-core-testing` package is old, 0.1.x). **Do not dispatch
+weekly-image.yml on `f45`:** its build job pushes to
+`nexus-core:kde-unsigned`/`minimal-unsigned` (the real staging tags),
+and its sign job cannot run there anyway (the `release` environment
+deploys from `main` only). The way that touches no edition tag:
+`STAGE=1 PROFILE=f45-kde ./image/publish.sh` pushes
+`localhost/nexus-os:f45-kde` to `nexus-core:f45-kde-unsigned`; then
+`image/promote.sh` with `PROFILE=f45-kde` and that digest signs it and
+moves only `f45-kde` and `f45-kde-<version>` (it needs the cosign key
+on the machine that runs it). A VM on 0.2.25 then takes it with
+`sudo nexus rebase sha256:<digest> --apply` and comes back with
+`sudo nexus rebase latest --apply`. Machines check signatures for the
+whole of ghcr.io/davidosdas-official, so an unsigned test build would
+be refused.
 
 **PROPOSAL, not started: move from Fedora 44 to Fedora 45 (researched
 5 Dec, no code changed).** Fedora 45 is released (Bodhi: "current",

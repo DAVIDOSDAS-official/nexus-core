@@ -1,0 +1,14 @@
+# The builder's own helper: the Nexus image plus copies of its
+# repository files in /etc/yum.repos.d (0.2.30).
+#
+# build-installer.sh builds this and passes it to bootc-image-builder
+# as --build-container. The builder uses it only to look up the
+# installer's packages (image-builder 87.0.0, manifestForLegacyISO:
+# the solver runs in the build container; the system that is
+# installed is still the --type anaconda-iso image named last, the
+# Nexus image itself). It is never pushed, never installed, and is
+# removed after the build. See image/installer/repos-for-builder.sh.
+ARG BASE
+FROM ${BASE}
+COPY image/installer/repos-for-builder.sh /tmp/repos-for-builder.sh
+RUN bash /tmp/repos-for-builder.sh / && rm -f /tmp/repos-for-builder.sh

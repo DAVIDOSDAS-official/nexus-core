@@ -68,6 +68,7 @@ add_executable(component_test
     unit/checked_plan_size_test.cpp
     unit/leftovers_test.cpp
     unit/add_on_record_test.cpp
+    unit/root_fstab_test.cpp
 )
 
 # add_on_choices_test reads the real profiles and aliases (0.2.18).
@@ -132,6 +133,61 @@ add_test(NAME SetupSummaryFromCheckedPlan
 # The prompt is set only for interactive bash with a default PS1.
 add_test(NAME Prompt
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/prompt-check.sh ${PROJECT_SOURCE_DIR}/image/prompt/nexus-prompt.sh)
+
+# Count Me is off in every repository folder, on Fedora 44 and Fedora
+# 45 layouts, and the build fails if it survives (0.2.27, the Fedora 45
+# move: the .repo files left /etc/yum.repos.d).
+add_test(NAME CountMeOffBothRepoFolders
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/countme-check.sh ${PROJECT_SOURCE_DIR})
+
+# The Nexus signing rule is merged into Fedora's container policy on
+# Fedora 44 (/etc) and Fedora 45 (/usr/share) layouts and written to
+# /etc/containers/policy.json (0.2.27, the Fedora 45 move).
+add_test(NAME SigningPolicyMergedOnBothLayouts
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/merge-policy-check.sh ${PROJECT_SOURCE_DIR})
+
+# The installer ticks "Encrypt my data" by default: build-installer.sh
+# patches the ISO's own storage.glade, adding one line, and stops on
+# anything it does not recognise (0.2.28, Preview 5 installer plan).
+add_test(NAME InstallerEncryptMyDataTicked
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-encrypt-default-check.sh ${PROJECT_SOURCE_DIR})
+
+# The installer's install entries get show_status=error and
+# inst.pauseatsummary (it waits for "Begin Installation"); the
+# troubleshooting entries are left alone (0.2.28, Preview 5 installer plan).
+add_test(NAME InstallerBootOptions
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-boot-options-check.sh ${PROJECT_SOURCE_DIR})
+
+# A localhost (VM test) ISO leaves out only the signed-updates %post;
+# a published one must name its image there (0.2.29, the local build
+# that refused on 7 Dec).
+add_test(NAME InstallerConfigFilledForLocalAndPublished
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-render-config-check.sh ${PROJECT_SOURCE_DIR})
+
+# Fedora 45 keeps its repo files in /usr/share/dnf5/repos.d; the ISO
+# builder reads only /etc/yum.repos.d, so it gets a helper image with
+# copies there (0.2.30, "There are no enabled repositories", 7 Dec).
+add_test(NAME InstallerBuilderFindsFedora45Repos
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-repos-check.sh ${PROJECT_SOURCE_DIR})
+
+# A failed builder stops build-installer.sh with an error instead of
+# leaving it waiting on the terminal (0.2.30, the hang of 7 Dec).
+add_test(NAME InstallerBuildStopsWhenBuilderFails
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-exit-check.sh ${PROJECT_SOURCE_DIR})
+set_tests_properties(InstallerBuildStopsWhenBuilderFails PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
+# The builder container gets its own AppArmor profile only where the
+# host enforces bwrap-userns-restrict, and the profile keeps bwrap's
+# children in it (0.2.31, "mount: /run/osbuild/tree/dev: permission
+# denied" on Pop!_OS 26.04, 7 Dec).
+add_test(NAME InstallerBuilderAppArmorOnlyWhereBwrapIsRestricted
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-apparmor-check.sh ${PROJECT_SOURCE_DIR})
+
+# The installer moves btrfs options off the / line to rootflags= and
+# comments the line out; xfs and no / line are left alone (0.2.32,
+# systemd-remount-fs failed on the first F45 install, 7 Dec).
+add_test(NAME InstallerMovesRootOptionsToKernelArgs
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-root-fstab-check.sh ${PROJECT_SOURCE_DIR})
 
 # nexus doctor names a network card with no driver and the firmware
 # file the kernel asked for (0.2.14, the Acer).

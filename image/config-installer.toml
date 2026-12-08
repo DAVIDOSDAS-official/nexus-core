@@ -61,10 +61,13 @@ enable = [
 # origin would otherwise say ostree-unverified-registry: -- checking
 # where an update came from but not who made it. bootc switch
 # --mutate-in-place is meant for exactly this: it rewrites the origin
-# without pulling anything. @NEXUS_IMAGE@ is filled in by
-# image/build-installer.sh with the image the ISO is built from; see
-# image/signing/README.md. --erroronfail: an install that cannot
+# without pulling anything. Its placeholder is filled in by
+# image/installer/render-config.sh with the image the ISO is built
+# from; for a localhost image (a VM test ISO) this %post is left out.
+# See image/signing/README.md. --erroronfail: an install that cannot
 # enforce signatures should stop rather than finish quietly without.
+# (0.2.29: the placeholder is not written out in this comment, or a
+# localhost build finds it here and refuses.)
 #
 # ostreecontainer is not here. The builder writes that line itself and
 # it is the one part of the installation a custom kickstart cannot
@@ -831,6 +834,194 @@ if xlayout and (keymap or early) and wanted and present and wanted != keymap:
           "ok" if done.returncode == 0 else "failed", ")")
 else:
     print("left as it is")
+%end
+
+%post --interpreter=/usr/bin/python3 --log=/var/log/nexus-install-root-fstab.log
+# The / line in /etc/fstab (0.2.32, first F45 install from the local
+# ISO, 7 Dec 2026). / is a read-only composefs overlay, and
+# systemd-remount-fs applies the / line's options to it; Anaconda 45.30
+# writes compress=zstd:1 there on a btrfs install, the overlay refuses
+# it ("No changes allowed in reconfigure"), the unit fails at every
+# start and compression is never on. Only btrfs installs made on the
+# Installation Destination screen have such a line: Nexus's own
+# layouts above are xfs, and their / line has nothing to move.
+# Upstream (rhbz 2348934, 2332319): the options go to rootflags= on the
+# kernel command line and the / line comes out.
+#
+# The same rules as `nexus doctor --apply` (system/root_fstab.cpp):
+# only btrfs options on the list below are moved; the subvolume must
+# already be what the kernel command line mounts; anything else is
+# left as it is and logged. The kernel arguments change first, the
+# fstab only after that worked. tests/installer-root-fstab-check.sh
+# runs this block on fake fstabs with a stub ostree.
+import glob
+import os
+import subprocess
+import time
+
+FSTAB = "/etc/fstab"
+ENTRIES = "/boot/loader/entries"
+
+# The same two lists as system/root_fstab.cpp (the test compares them).
+BARE = ["compress", "ssd", "nossd", "discard", "autodefrag", "noautodefrag"]
+KEYED = ["subvol", "subvolid", "compress", "compress-force", "discard",
+         "space_cache", "commit"]
+SAFE = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:/=")
+
+
+GENERIC = ["ro", "rw", "defaults", "noatime", "atime", "relatime",
+           "norelatime", "strictatime", "nostrictatime", "nodiratime",
+           "diratime", "nodev", "dev", "nosuid", "suid", "noexec", "exec",
+           "nofail", "auto", "noauto", "_netdev", "user", "nouser", "users",
+           "owner", "group"]
+
+
+def generic(option):
+    return option in GENERIC or option.startswith("x-")
+
+
+def number(text, low, high):
+    if text == "" or len(text) > 6 or text[0] == "0" or not text.isdigit():
+        return False
+    return low <= int(text) <= high
+
+
+# Values btrfs is known to take (0.2.34): a wrong one in rootflags=
+# stops the root mount, like an unknown key.
+def value_known(key, value):
+    if key in ("compress", "compress-force"):
+        if value in ("no", "lzo", "zlib", "zstd"):
+            return True
+        if value.startswith("zlib:"):
+            return number(value[5:], 1, 9)
+        if value.startswith("zstd:"):
+            return number(value[5:], 1, 15)
+        return False
+    if key == "discard":
+        return value in ("sync", "async")
+    if key == "commit":
+        return number(value, 1, 300)
+    if key == "space_cache":
+        return value == "v2"
+    if key == "subvolid":
+        return number(value, 1, 999999)
+    if key == "subvol":
+        return value != ""
+    return False
+
+
+def can_move(option):
+    if "=" not in option:
+        return option in BARE
+    key, value = option.split("=", 1)
+    return key in KEYED and value != "" and value_known(key, value)
+
+
+def plain(option):
+    return option != "" and set(option) <= SAFE
+
+
+def key_of(option):
+    return option.split("=", 1)[0]
+
+
+def plan(text, args):
+    lines = text.split(chr(10))
+    if lines and lines[-1] == "":
+        lines = lines[:-1]
+    found = None
+    fields = []
+    for number, line in enumerate(lines):
+        these = line.split()
+        if len(these) < 2 or these[0].startswith("#") or these[1] != "/":
+            continue
+        if found is not None:
+            return "leave", "more than one / line", None, None, None
+        found = number
+        fields = these
+    if found is None:
+        return "none", "no / line", None, None, None
+    options = fields[3].split(",") if len(fields) >= 4 else []
+    fs_options = [o for o in options if o and not generic(o)]
+    if not fs_options:
+        return "fine", "only generic options: " + lines[found], None, None, None
+    if fields[2] != "btrfs":
+        return "leave", fields[2] + " options not moved: " + ",".join(fs_options), None, None, None
+    for option in fs_options:
+        if not can_move(option) or not plain(option):
+            return "leave", "an option not moved: " + option, None, None, None
+    rootflags = [a[len("rootflags="):] for a in args.split() if a.startswith("rootflags=")]
+    if len(rootflags) > 1:
+        return "leave", "rootflags= more than once", None, None, None
+    had = len(rootflags) == 1
+    flags = [f for f in (rootflags[0].split(",") if had else []) if f]
+    for flag in flags:
+        if not plain(flag):
+            return "leave", "rootflags= has " + flag, None, None, None
+    moving = []
+    for option in fs_options:
+        same = [f for f in flags if key_of(f) == key_of(option)]
+        same = same[-1] if same else None
+        if key_of(option) in ("subvol", "subvolid"):
+            if same != option:
+                return "leave", option + " is not what the kernel mounts", None, None, None
+            continue
+        if same is not None:
+            if same == option:
+                continue
+            return "leave", option + " differs from " + same, None, None, None
+        moving.append(option)
+    after = ",".join(flags + moving)
+    out = []
+    for number, line in enumerate(lines):
+        if number == found:
+            out.append("# " + time.strftime("%Y-%m-%d") +
+                       " Nexus: / takes its options from the kernel command line (rootflags=" +
+                       after + "). / is a composefs overlay and refuses them here"
+                       " (rhbz 2332319). Was:")
+            out.append("# " + line)
+        else:
+            out.append(line)
+    verdict = "move" if moving else "already"
+    return verdict, ",".join(moving), had, after, chr(10).join(out) + chr(10)
+
+
+def main():
+    try:
+        text = open(FSTAB).read()
+    except OSError as problem:
+        print("no fstab:", problem)
+        return
+    seen = set()
+    for path in sorted(glob.glob(os.path.join(ENTRIES, "*.conf"))):
+        for line in open(path):
+            if line.startswith("options "):
+                seen.add(line[len("options "):].strip())
+    if len(seen) != 1:
+        print("boot entries with options:", len(seen), "-- left as it is")
+        return
+    args = seen.pop()
+    verdict, detail, had, after, new_text = plan(text, args)
+    print("verdict:", verdict, "--", detail)
+    if verdict not in ("move", "already"):
+        return
+    if verdict == "move":
+        flag = ("--replace=" if had else "--append=") + "rootflags=" + after
+        done = subprocess.run(["ostree", "admin", "instutil", "set-kargs",
+                               "--merge", flag])
+        print("set-kargs", flag, "->", done.returncode)
+        if done.returncode != 0:
+            print("kernel arguments not changed: fstab left as it is")
+            return
+    fresh = FSTAB + ".nexus-new"
+    with open(fresh, "w") as out:
+        out.write(new_text)
+    os.chmod(fresh, 0o644)
+    os.replace(fresh, FSTAB)
+    print("fstab: / line commented out")
+
+
+main()
 %end
 
 %post --interpreter=/usr/bin/python3 --log=/var/log/nexus-install-hostname.log

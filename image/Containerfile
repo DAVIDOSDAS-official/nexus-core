@@ -28,8 +28,8 @@
 #
 # Overridable, for trying the next one before committing to it:
 #
-#     podman build --build-arg FEDORA_VERSION=45 ...
-ARG FEDORA_VERSION=44
+#     podman build --build-arg FEDORA_VERSION=46 ...
+ARG FEDORA_VERSION=45
 
 # ---------------------------------------------------------- layer order
 # Why the stages below are arranged the way they are.
@@ -55,7 +55,7 @@ ARG FEDORA_VERSION=44
 # from the last time they were installed, so Fedora's security updates
 # reach an image only when the package layer is deliberately rebuilt:
 #
-#     podman pull quay.io/fedora/fedora-bootc:44
+#     podman pull quay.io/fedora/fedora-bootc:45
 #     podman build --build-arg REFRESH="$(date +%Y%m%d)" ...
 #
 # The pull fetches a newer fedora-bootc if there is one; REFRESH
@@ -186,17 +186,24 @@ ARG REFRESH=none
 # not counted. To turn it back on, as on any Fedora:
 #     printf '[*]\ncountme=1\n' | sudo tee /etc/dnf/repos.override.d/80-nexus-no-countme.repo
 #     sudo systemctl unmask --now rpm-ostree-countme.timer
-# (and countme=1 back in /etc/yum.repos.d/*.repo for rpm-ostree).
+# (and countme=1 back in the .repo files for rpm-ostree: on Fedora 45
+# they are in /usr/share/dnf5/repos.d, read-only on the machine, so
+# copy one to /etc/yum.repos.d and change it there).
+#
+# 0.2.27, the Fedora 45 move: the repository files moved from
+# /etc/yum.repos.d to /usr/share/dnf5/repos.d, and the old one-line
+# sed here failed the build on the empty folder. The editing and the
+# check are now one script, nexus-countme-off, which covers both
+# folders and fails the build if Count Me is still on in either;
+# tests/countme-check.sh runs it, and the old step, against Fedora 44
+# and Fedora 45 layouts.
+COPY image/countme/nexus-countme-off /usr/libexec/nexus/countme-off
 RUN set -eu; \
-    sed -i -e 's/^countme=1/countme=0/' /etc/yum.repos.d/*.repo; \
+    sh /usr/libexec/nexus/countme-off; \
     mkdir -p /usr/share/dnf5/repos.override.d; \
     printf '# Nexus: no Count Me for any repository (see README).\n[*]\ncountme=0\n' \
         > /usr/share/dnf5/repos.override.d/80-nexus-no-countme.repo; \
-    systemctl mask rpm-ostree-countme.timer; \
-    if grep -l '^countme=1' /etc/yum.repos.d/*.repo; then \
-        echo "Count Me still on in the files above"; exit 1; \
-    fi; \
-    echo "Count Me: off"
+    systemctl mask rpm-ostree-countme.timer
 
 # Privacy defaults that would otherwise be Fedora's and Mozilla's
 # (0.1.86, outside review round 3). Both are plain files, read by the

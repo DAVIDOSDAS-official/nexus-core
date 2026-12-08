@@ -64,12 +64,14 @@ fi
 # that takes a quarter of an hour rather than after it.
 if [ "${TYPE}" = "anaconda-iso" ]; then
     missing=""
-    for tool in xorriso cpio implantisomd5 mcopy mtype; do
+    # unsquashfs and python3 (0.2.28): "Encrypt my data" is ticked by
+    # patching the installer's own storage.glade, read from the ISO.
+    for tool in xorriso cpio implantisomd5 mcopy mtype unsquashfs python3; do
         command -v "${tool}" > /dev/null 2>&1 || missing="${missing} ${tool}"
     done
     if [ -n "${missing}" ]; then
         echo "Missing:${missing}. Install them once:" >&2
-        echo "    sudo apt install xorriso cpio isomd5sum mtools" >&2
+        echo "    sudo apt install xorriso cpio isomd5sum mtools squashfs-tools python3" >&2
         exit 1
     fi
 fi
@@ -207,25 +209,74 @@ mkdir -p "${OUTPUT}"
 echo "Handing the image to root's storage."
 podman save "${IMAGE}" | sudo podman load
 
+# The builder's helper (0.2.30). bootc-image-builder looks up the
+# installer's packages in the image's repository files, and its solver
+# (osbuild) reads only /etc/yum.repos.d; Fedora 45 keeps them in
+# /usr/share/dnf5/repos.d, and the build stopped with "There are no
+# enabled repositories" (7 Dec, Pop!_OS, f45-kde). No builder, pinned
+# or newer, reads the new place yet. So the builder gets, through its
+# own --build-container option, a copy of the image with the repo
+# files also in /etc. It is used only for that lookup: what is
+# installed is still ${IMAGE}, whose digest nexus-build.txt records.
+# Nothing in the Nexus image changes (its Count Me step is untouched).
+# Built locally, never pushed, removed after the build -- also when
+# the build fails or stops early (0.2.33, code review of 0.2.32: every
+# `exit 1` after this point left both copies, several GB each, behind).
+# CLEAN=no keeps it, as it keeps everything else.
+BUILDROOT="localhost/nexus-iso-buildroot:$(echo "${IMAGE##*/}" | tr -c 'a-zA-Z0-9_.\n-' '_')"
+BUILDROOT_MADE=no
+APPARMOR_LOADED=no
+WORK=""
+RENDERED=""
+on_exit() {
+    # 0.2.34, cloud review: a failed branding or encrypt-by-default step
+    # left the extracted installer (install.img, up to several GB) in
+    # /tmp. Both are made with mktemp by this user, so no sudo.
+    if [ "${CLEAN:-yes}" = yes ]; then
+        case "${WORK}" in "${TMPDIR:-/tmp}"/tmp.*) rm -rf "${WORK}" ;; esac
+        case "${RENDERED}" in "${TMPDIR:-/tmp}"/tmp.*) rm -f "${RENDERED}" ;; esac
+    fi
+    if [ "${APPARMOR_LOADED}" = yes ]; then
+        remove_builder_profile
+    fi
+    if [ "${BUILDROOT_MADE}" = yes ] && [ "${CLEAN:-yes}" = yes ]; then
+        echo "Removing the builder's helper image (${BUILDROOT})."
+        sudo podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
+        podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
+    fi
+}
+trap on_exit EXIT
+echo "Making the builder's helper (${BUILDROOT}): repository files in /etc."
+BUILDROOT_MADE=yes
+if ! podman build -q --build-arg "BASE=${IMAGE}" \
+        -t "${BUILDROOT}" -f "${ROOT}/image/installer/Containerfile.buildroot" \
+        "${ROOT}" > /dev/null \
+   || ! podman save "${BUILDROOT}" | sudo podman load > /dev/null; then
+    echo "Could not make the builder's helper image; nothing was built." >&2
+    exit 1
+fi
+
 echo
 echo "Building. This takes a while."
 echo
 
 # The installer config names the image it installs, for the %post that
 # makes installed machines require signed updates. A localhost image is
-# never signed and never updated, so for it the %post is left out
-# rather than written to fail.
+# never signed and never updated, so for it that one %post is left out
+# rather than written to fail; every other %post stays (0.2.29: the
+# old sed here dropped them all, and left the placeholder in a comment
+# so a local build always refused). render-config.sh refuses anything
+# that does not come out right, published or local.
 RENDERED="$(mktemp --suffix=.toml)"
 
 if [ "${IMAGE#localhost/}" != "${IMAGE}" ]; then
     echo "Local image: installs will not require signed updates."
-    sed '/^%post/,/^%end/d' "${ROOT}/image/${CONFIG}" > "${RENDERED}"
-else
-    sed "s|@NEXUS_IMAGE@|${IMAGE}|" "${ROOT}/image/${CONFIG}" > "${RENDERED}"
+    echo "This ISO is for a VM test only. Do not publish it."
 fi
 
-if grep -q '@NEXUS_IMAGE@' "${RENDERED}"; then
-    echo "The installer config still has a placeholder; refusing." >&2
+if ! bash "${ROOT}/image/installer/render-config.sh" \
+        "${ROOT}/image/${CONFIG}" "${IMAGE}" "${RENDERED}"; then
+    echo "The installer config could not be filled in; refusing." >&2
     exit 1
 fi
 
@@ -233,20 +284,70 @@ chmod 0644 "${RENDERED}"
 
 # A terminal only when there is one: CI has none, and -t without one
 # stops podman before it starts (installer-iso.yml, 0.1.81).
-TERMINAL=(-i)
-[ -t 0 ] && [ -t 1 ] && TERMINAL=(-it)
+#
+# Otherwise no -i and nothing to read (0.2.30): with the output piped
+# (`| tee log`) but the keyboard still a terminal, -i handed the
+# terminal to the builder, which never reads it; when the builder
+# failed (7 Dec) podman sat there waiting on it instead of returning,
+# and the build had to be stopped by hand.
+run_builder() {
+    sudo podman run --rm "$@" "${APPARMOR_OPT[@]}" --privileged \
+        --security-opt label=type:unconfined_t \
+        -v "${OUTPUT}":/output \
+        -v "${RENDERED}":/config.toml:ro \
+        -v /var/lib/containers/storage:/var/lib/containers/storage \
+        "${BUILDER}" \
+        --type "${TYPE}" \
+        --rootfs ext4 \
+        --build-container "${BUILDROOT}" \
+        "${IMAGE}"
+}
 
-sudo podman run --rm "${TERMINAL[@]}" --privileged \
-    --security-opt label=type:unconfined_t \
-    -v "${OUTPUT}":/output \
-    -v "${RENDERED}":/config.toml:ro \
-    -v /var/lib/containers/storage:/var/lib/containers/storage \
-    "${BUILDER}" \
-    --type "${TYPE}" \
-    --rootfs ext4 \
-    "${IMAGE}"
+# The builder's own AppArmor profile (0.2.31). On hosts that enforce
+# Ubuntu's bwrap-userns-restrict (Pop!_OS 26.04; not Ubuntu 24.04, not
+# CI), that rule reached /usr/bin/bwrap inside the privileged builder
+# and osbuild lost every capability: "mount: /run/osbuild/tree/dev:
+# permission denied" (7 Dec). There, and only there, the builder runs
+# under image/apparmor/nexus-iso-builder, which keeps bwrap and all it
+# starts in the container's own (already full) permissions. Loaded
+# just before the build, removed right after it, also when it fails or
+# is stopped. The host's own rules are not touched.
+AARMOR="${ROOT}/image/installer/apparmor-builder.sh"
+APPARMOR_OPT=()
+remove_builder_profile() {
+    if bash "${AARMOR}" unload; then
+        echo "Removed the builder's AppArmor profile (nexus-iso-builder)."
+    else
+        echo "Could not remove the builder's AppArmor profile. It does" >&2
+        echo "nothing on its own; to remove it by hand:" >&2
+        echo "    sudo apparmor_parser -R ${ROOT}/image/apparmor/nexus-iso-builder" >&2
+    fi
+}
+if bash "${AARMOR}" needed; then
+    echo "This system's AppArmor (bwrap-userns-restrict) would take the"
+    echo "builder's permissions away. Loading a profile for the builder"
+    echo "container only (image/apparmor/nexus-iso-builder); it is removed"
+    echo "after the build. The system's own AppArmor rules are not changed."
+    if ! bash "${AARMOR}" load; then
+        echo "Could not load the builder's AppArmor profile; nothing was built." >&2
+        exit 1
+    fi
+    APPARMOR_LOADED=yes
+    APPARMOR_OPT=(--security-opt "apparmor=$(bash "${AARMOR}" name)")
+fi
+
+if [ -t 0 ] && [ -t 1 ]; then
+    run_builder -it
+else
+    run_builder < /dev/null
+fi
 
 STATUS=$?
+
+if [ "${APPARMOR_LOADED}" = yes ]; then
+    APPARMOR_LOADED=no
+    remove_builder_profile
+fi
 
 sudo chown -R "$USER":"$USER" "${OUTPUT}" 2>/dev/null
 
@@ -302,19 +403,59 @@ if [ "${TYPE}" = "anaconda-iso" ]; then
     fi
 
     (cd "${WORK}/root" && gzip -dc ../ours.img | cpio -idmu --quiet)
+
+    # "Encrypt my data" ticked by default (0.2.28, Preview 5 installer
+    # plan item 1; see image/installer/encrypt-by-default.py for why).
+    # The storage screen's file is taken from this ISO's own installer
+    # (images/install.img), so the patched copy always matches the
+    # Anaconda that will read it, and is laid over it by product.img.
+    # Any surprise stops the build: an ISO whose box is silently
+    # unticked again is the thing this is here to prevent.
+    GLADE=usr/share/anaconda/ui/spokes/storage.glade
+    mkdir -p "${WORK}/installer"
+    if ! xorriso -osirrox on -indev "${ISO}" \
+            -extract /images/install.img "${WORK}/installer/install.img" \
+            > /dev/null 2>&1; then
+        echo "Could not read images/install.img from the ISO, so" >&2
+        echo "\"Encrypt my data\" could not be ticked. Do not publish it." >&2
+        exit 1
+    fi
+    # Listed to a file, not piped into grep -q: with pipefail, grep
+    # stopping at the first match fails the listing it cut short.
+    unsquashfs -l "${WORK}/installer/install.img" \
+        > "${WORK}/installer/list" 2> /dev/null || true
+    if grep -qx "squashfs-root/${GLADE}" "${WORK}/installer/list"; then
+        unsquashfs -no-xattrs -f -d "${WORK}/installer/root" \
+            "${WORK}/installer/install.img" "${GLADE}" > /dev/null
+    elif grep -qx "squashfs-root/LiveOS/rootfs.img" "${WORK}/installer/list" \
+            && command -v debugfs > /dev/null 2>&1; then
+        # Older layout: a filesystem image inside the squashfs.
+        unsquashfs -no-xattrs -f -d "${WORK}/installer/outer" \
+            "${WORK}/installer/install.img" LiveOS/rootfs.img > /dev/null
+        mkdir -p "${WORK}/installer/root/${GLADE%/*}"
+        debugfs -R "dump /${GLADE} ${WORK}/installer/root/${GLADE}" \
+            "${WORK}/installer/outer/LiveOS/rootfs.img" > /dev/null 2>&1
+    fi
+    if [ ! -s "${WORK}/installer/root/${GLADE}" ]; then
+        echo "No ${GLADE} in the ISO's installer, so \"Encrypt my" >&2
+        echo "data\" could not be ticked. Do not publish it." >&2
+        exit 1
+    fi
+    mkdir -p "${WORK}/root/${GLADE%/*}"
+    if ! python3 "${ROOT}/image/installer/encrypt-by-default.py" \
+            "${WORK}/installer/root/${GLADE}" "${WORK}/root/${GLADE}"; then
+        echo "\"Encrypt my data\" could not be ticked (above). Do not" >&2
+        echo "publish this ISO." >&2
+        exit 1
+    fi
+    rm -rf "${WORK}/installer"
     (cd "${WORK}/root" && find . | cpio -o -H newc --quiet | gzip -9) \
         > "${WORK}/product.img"
 
-    # The boot text. Every menu entry already has `quiet`, and the
-    # installer still scrolled two screens of systemd's "[ OK ]" lines
-    # before its first window (filmed in the VM, 1 October): that list
-    # is systemd's, not the kernel's. show_status=error hides it and
-    # still prints a line when something fails. (Not "auto": auto turns
-    # the whole list back on once boot is slow, and the installer always
-    # is -- it loads its image from the disc first. The 0.1.28 test ISO
-    # with "auto" showed the full list in the VM, 2 October.)
-    # Not on the troubleshooting entries
-    # (basic graphics, rescue): there the text is the point.
+    # The boot options (systemd.show_status=error, and since 0.2.28
+    # inst.pauseatsummary): image/installer/boot-options.sh says what
+    # each is for. Added to the install entries only, not to the
+    # troubleshooting ones (basic graphics, rescue).
     #
     # Three copies of the menu: /EFI/BOOT/grub.cfg and
     # /boot/grub2/grub.cfg on the disc, and the one UEFI machines read,
@@ -327,9 +468,8 @@ if [ "${TYPE}" = "anaconda-iso" ]; then
     # on UEFI -- found testing this on 2 October. Its menu is edited in
     # place in the finished ISO instead (mtools at the file's offset),
     # so not one byte of the boot setup moves. See below.
-    QUIET="systemd.show_status=error rd.systemd.show_status=error"
     quiet_menu() {
-        sed -i -E "/^[[:space:]]*linux .*inst\.stage2=/{/nomodeset|inst\.rescue|show_status/!s/\$/ ${QUIET}/}" "$1"
+        bash "${ROOT}/image/installer/boot-options.sh" "$1"
     }
     MAPS=()
     mkdir -p "${WORK}/boot"
@@ -380,12 +520,12 @@ if [ "${TYPE}" = "anaconda-iso" ]; then
             quiet_menu "${WORK}/efi-inner.cfg"
             if mcopy -o -i "${efi}" "${WORK}/efi-inner.cfg" ::/EFI/BOOT/grub.cfg \
                     && mtype -i "${efi}" ::/EFI/BOOT/grub.cfg \
-                       | grep -q 'show_status=error'; then
+                       | awk '/inst\.stage2=/ && /show_status=error/ && /inst\.pauseatsummary/ {f = 1} END {exit !f}'; then
                 quieted=$(( quieted + 1 ))
             fi
         fi
     fi
-    echo "Boot menus made quiet: ${quieted} of 3."
+    echo "Boot menus with Nexus's options (quiet, pause at summary): ${quieted} of 3."
 
     # The boot record must be what it was: as many UEFI boot entries as
     # the ISO osbuild made. If anything above lost one, the ISO would
@@ -438,8 +578,41 @@ MANIFEST="${OUTPUT}/nexus-build.txt"
     echo "image:          ${IMAGE}"
     echo "image digest:   $(podman image inspect --format '{{.Digest}}' \
         "${IMAGE}" 2>/dev/null || echo unknown)"
+    # 0.2.32: the digest above is of the manifest in this user's
+    # storage. The image is packed again on its way into the ISO (save
+    # | sudo load, then the builder's copy, with its layers compressed
+    # again), and each packing writes a new manifest: the installed
+    # system's digest differed (7 Dec, 75f122a5 vs 5079dc8f) with the
+    # same files. The image ID (the digest of its configuration) and
+    # the layers' diff_ids (digests of their uncompressed content) do
+    # not change with packing; compare those. On the installed system:
+    #   sudo ostree container image list --repo=/ostree/repo
+    #   sudo ostree container image metadata --repo=/ostree/repo --config <ref> \
+    #     | python3 -c 'import json,sys; print(*json.load(sys.stdin)["rootfs"]["diff_ids"], sep=chr(10))' \
+    #     | sha256sum
+    # gives the "layers sha256" below.
+    echo "image id:       $(podman image inspect --format '{{.Id}}' \
+        "${IMAGE}" 2>/dev/null || echo unknown)"
+    LAYERS="$(podman image inspect \
+        --format '{{range .RootFS.Layers}}{{println .}}{{end}}' \
+        "${IMAGE}" 2>/dev/null)"
+    if [ -n "${LAYERS}" ]; then
+        echo "layers:         $(printf '%s\n' "${LAYERS}" | grep -c .)"
+        echo "layers sha256:  $(printf '%s\n' "${LAYERS}" | sha256sum | cut -d' ' -f1)"
+        echo "layer diff_ids:"
+        printf '%s\n' "${LAYERS}" | sed 's/^/    /'
+    else
+        echo "layers:         unknown"
+    fi
     echo "nexus version:  $(podman run --rm "${IMAGE}" \
         nexus --version 2>/dev/null || echo unknown)"
+    # 0.2.29: said in the file that travels with the ISO, not only on
+    # the terminal: a localhost ISO skips the signed-updates %post.
+    if [ "${IMAGE#localhost/}" != "${IMAGE}" ]; then
+        echo "local test:     yes -- for a VM test only, do not publish"
+    fi
+    echo "build helper:   ${BUILDROOT} (the image plus its repo files in"
+    echo "                /etc/yum.repos.d, for the builder's package lookup only)"
     echo "builder:        ${BUILDER}"
     echo "builder digest: $(sudo podman image inspect \
         --format '{{.Digest}}' "${BUILDER}" 2>/dev/null || echo unknown)"
@@ -472,6 +645,9 @@ if [ "${CLEAN:-yes}" = "yes" ]; then
     echo "Clearing the build's leftovers. CLEAN=no keeps them."
 
     sudo podman rmi "${IMAGE}" > /dev/null 2>&1 || true
+    sudo podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
+    podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
+    BUILDROOT_MADE=no
     sudo podman image prune -f > /dev/null 2>&1 || true
     podman image prune -f > /dev/null 2>&1 || true
     sudo rm -rf "${OUTPUT}.previous"
@@ -483,8 +659,9 @@ fi
 if [ "${IMAGE#localhost/}" != "${IMAGE}" ]; then
     cat <<'LOCAL'
 
-Note: this was built from a local image, so machines installed from
-it have nowhere to update from. bootc pulls from where it was
+Note: this was built from a local image. It is for a VM test only:
+do not publish it. Machines installed from it do not require signed
+updates, and have nowhere to update from. bootc pulls from where it was
 installed; localhost is not reachable.
 
 To make updates possible, publish the image and build from that name:

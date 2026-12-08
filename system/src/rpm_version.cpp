@@ -272,10 +272,15 @@ int compareRpmConstraint(
     RpmVersion left = parseRpmVersion(provided);
     const RpmVersion right = parseRpmVersion(required);
 
-    // A constraint that names no epoch does not care about epoch.
-    if (required.find(':') == std::string::npos) {
-        left.epoch = 0;
-    }
+    // A constraint that names no epoch means epoch 0, and the provided
+    // epoch still counts. 0.2.27, the Fedora 45 move: this used to drop
+    // the provided epoch ("names no epoch, matches any epoch"), so
+    // cmake-data's "emacs-filesystem >= 31.1" was judged unmet by
+    // emacs-filesystem 1:30.2, and `nexus setup development` said
+    // "nothing available provides" cmake, which dnf installs. Measured
+    // with rpm 6.1 and dnf5 on Fedora 45 (5 Dec 2026), provider 2:1.0:
+    // ">= 1.1" and ">= 0.9" are met, "= 1.0" and "< 1.1" are not.
+    // Test RpmVersionTest.AMissingEpochInAConstraintIsEpochZero.
 
     // A constraint that names no release does not care about release.
     if (right.release.empty()) {

@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>A Linux desktop that explains itself, and asks before it changes anything.</b><br>
-  Fedora 44 · KDE Plasma or a light LXQt edition · free and open source (GPL-3.0)
+  Fedora 45 · KDE Plasma or a light LXQt edition · free and open source (GPL-3.0)
 </p>
 
 <p align="center">

@@ -388,7 +388,8 @@ int commandDoctor(
     const nexus::hardware::EncryptionReport& encryption,
     const std::set<std::string>& roots,
     bool havePackages,
-    const std::set<std::string>& protectedIds
+    const std::set<std::string>& protectedIds,
+    bool apply
 );
 
 // ---------------------------------------------------------------------

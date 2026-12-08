@@ -4,12 +4,6 @@
 # One package per capability the profile asks for. Their
 # dependencies are left to the package manager.
 #
-# Written out by hand on 27 September from the profile's own Prefers
-# lines, because the generator needs Fedora's repositories and was not
-# run here. Every name was then checked against Fedora 44's repositories
-# (dnf repoquery, run by David on the Acer). The weekly build installs
-# exactly this list; a name Fedora drops fails the build loudly.
-#
 # Regenerate with:
 #     nexus image base,minimal --with-available
 

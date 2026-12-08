@@ -40,7 +40,20 @@ int comparePacmanConstraint(
     const std::string& provided,
     const std::string& required
 ) {
-    return compareRpmConstraint(provided, required);
+    // 0.2.27: compareRpmConstraint now counts the provided epoch when
+    // the constraint names none, as rpm does (measured on Fedora 45).
+    // pacman keeps the rule it had -- an unnamed epoch matches any --
+    // until pacman's own behaviour is measured: it was not, and this
+    // change is about rpm. (pacman's vercmp is also epoch-0-by-default,
+    // so this is probably the same mistake; listed in HANDOFF.)
+    std::string withoutEpoch = provided;
+    if (required.find(':') == std::string::npos) {
+        const std::size_t colon = withoutEpoch.find(':');
+        if (colon != std::string::npos) {
+            withoutEpoch = withoutEpoch.substr(colon + 1);
+        }
+    }
+    return compareRpmConstraint(withoutEpoch, required);
 }
 
 Constraint parsePacmanDependency(const std::string& text) {

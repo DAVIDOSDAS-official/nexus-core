@@ -1,6 +1,6 @@
 # Nexus-CORE: how to work in this repository
 
-Nexus-CORE is a Fedora 44 bootc distribution with a C++20 `nexus` CLI and a
+Nexus-CORE is a Fedora 45 bootc distribution with a C++20 `nexus` CLI and a
 Qt6 Shop. Its public brand is DAVIDOSDAS; keep the maintainer's real identity
 and email out of anything public.
 

@@ -30,3 +30,6 @@ build.log
 
 # Written by image/pin-images.py in the weekly build, never committed.
 image/pins/pinned-images
+
+# Sanitizer build (tests.yml builds it as build-san)
+build-san/

@@ -1,0 +1,47 @@
+# AppArmor profile for ONE container: the bootc-image-builder container
+# that image/build-installer.sh starts (0.2.31).
+#
+# Why: Ubuntu-based hosts from 25.04 on, Pop!_OS 26.04 among them,
+# enforce /etc/apparmor.d/bwrap-userns-restrict. It attaches to
+# /usr/bin/bwrap by path, and every program bwrap starts runs as
+# unpriv_bwrap, which has "audit deny capability". A --privileged
+# podman container has no profile of its own, so the host's rule
+# reached /usr/bin/bwrap inside the builder, and osbuild (which runs
+# every stage through bwrap) lost its capabilities: "mount:
+# /run/osbuild/tree/dev: permission denied", fchownat() "Operation not
+# permitted" (7 Dec; kernel: apparmor="DENIED" profile="unpriv_bwrap"
+# comm="mount" capability=21 sys_admin).
+#
+# What this does: the builder container runs under this profile
+# instead of none. Inside a confined profile, what a program becomes
+# when it starts another is decided by the profile's own exec rules,
+# not by the host's path attachments; the rule below is "ix" (inherit)
+# for everything, so /usr/bin/bwrap and all it starts stay here and
+# keep the capabilities the container already has.
+#
+# What it does not do: it grants nothing the container did not already
+# have -- it is started --privileged, i.e. with every capability and
+# no confinement. It is loaded only for the build, applied only with
+# `podman run --security-opt apparmor=nexus-iso-builder`, attaches to
+# no path (no program on the host can fall into it by itself), and is
+# removed after the build. bwrap-userns-restrict and every other host
+# profile are left exactly as they are.
+abi <abi/4.0>,
+
+profile nexus-iso-builder flags=(attach_disconnected,mediate_deleted) {
+  allow capability,
+  allow network,
+  allow unix,
+  allow dbus,
+  allow signal,
+  allow ptrace,
+  allow mount,
+  allow umount,
+  allow pivot_root,
+  allow userns,
+  allow mqueue,
+  allow io_uring,
+  allow change_profile,
+  allow file rwlkm /{**,},
+  allow file ix /{**,},
+}
