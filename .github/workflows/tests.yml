@@ -41,7 +41,10 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 45, was 30: the job normally takes 13-17 minutes; 30 left too
+    # little room on a slow runner. The Build step has a limit of its
+    # own below, so a stuck build still ends early and says where.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -56,10 +59,35 @@ jobs:
           sudo apt-get ${APT} update
           sudo apt-get ${APT} install -y cmake g++ libgtest-dev binutils strace python3
 
+      # 8 Dec 2026, run #48 on main after PR #10: `cmake --build
+      # --parallel` with no number is `make -j` with no limit. All ~170
+      # files started compiling within two seconds, the runner ran out
+      # of memory, and the runner itself was shut down ("received a
+      # shutdown signal", every compile "Terminated"). The two reruns
+      # died the same way and only ended at the job's time limit, with
+      # no log saved. The PR runs had started 42 at once and got away
+      # with it. Now: one compiler per 2 GB of free memory, never more
+      # than the processor count, never fewer than one. The numbers are
+      # printed so the next run's log shows what the runner had.
+      - name: Runner size and build parallelism
+        run: |
+          echo "nproc: $(nproc)"
+          free -h
+          avail_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+          by_mem=$(( avail_kb / (2 * 1024 * 1024) ))
+          jobs=$(nproc)
+          if [ "$by_mem" -lt "$jobs" ]; then jobs=$by_mem; fi
+          if [ "$jobs" -lt 1 ]; then jobs=1; fi
+          echo "compilers at once: ${jobs} (by memory: ${by_mem}, by processors: $(nproc))"
+          echo "BUILD_JOBS=${jobs}" >> "$GITHUB_ENV"
+
       - name: Build
+        timeout-minutes: 20
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --parallel
+          cmake --build build --parallel "$BUILD_JOBS"
+          echo "Memory after the build:"
+          free -h
 
       - name: Tests
         run: ctest --test-dir build --output-on-failure
