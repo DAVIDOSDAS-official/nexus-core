@@ -12,7 +12,8 @@ be found afterwards?
 - Commands that only read, run in a throwaway container of the image
   (log: `~/Documents/nexus-test-logs/deletion-audit-image-20261208-092955.log`).
 - The repository.
-- Results reported from the Asus install of 7 Dec (HANDOFF patch 167).
+- Results reported from the Asus install of 7 Dec (HANDOFF patch 167)
+  and the Asus `lsblk --discard` of 8 Dec.
 
 **Kinds of evidence.** Each item says which kind it rests on:
 - **image:** read from the f45-kde image.
@@ -88,7 +89,7 @@ matter against a lost or stolen machine that was off.
 | 9 | systemd journal (`/var/log/journal`) | file names in messages, every `sudo` command line | no | a retention limit (proposal: 4 weeks) |
 | 10 | Core dumps (`/var/lib/systemd/coredump`) | the memory of a crashed program, which can hold file contents; kept 2 weeks | no | shorter keep time or off, opt-in; trade-off: bug reports |
 | 11 | Shell history (`~/.bash_history`) | commands typed, file names in them | no | document `HISTCONTROL=ignorespace`; no change by default |
-| 12 | Free space on the SSD (TRIM through LUKS) | old blocks until the drive erases them; which blocks are free is visible | LUKS covers the contents | a `nexus` crypto-erase guide; check crypttab `discard` on the Asus |
+| 12 | Free space on the SSD (TRIM through LUKS) | old blocks until the drive erases them; which blocks are free is visible | LUKS covers the contents; TRIM confirmed to reach the SSD on the Asus | a `nexus` crypto-erase guide; keep TRIM on |
 | 13 | `/var/tmp` | whatever programs left there, for up to 30 days | upstream setting | none needed |
 | 14 | Nexus's own records | package names, `/etc/fstab` backups, server backups | partly | named in the report; server backups have no limit |
 | 15 | Containers, toolbox, distrobox | copies of files used inside them | no | name in the report |
@@ -385,11 +386,17 @@ matter against a lost or stolen machine that was off.
   - The kickstart (`image/config-installer.toml`) sets no crypttab
     options.
 - **Evidence (Asus, 7 Dec):** `/sysroot` is mounted with
-  `ssd,discard=async`. Btrfs turns `discard=async` on by itself only
-  when the device below it accepts discards. That strongly suggests
-  the LUKS layer passes TRIM through (crypttab `discard`, or the LUKS2
-  `allow-discards` flag). This is an inference: the crypttab itself
-  was not read. See "Checks on the Asus".
+  `ssd,discard=async`. Btrfs turns that on by itself only when the
+  device below it accepts discards.
+- **Evidence (Asus, 8 Dec): TRIM reaches the SSD, confirmed.**
+  `lsblk --discard` shows the LUKS device (`luks-9bdd29cb…`) with
+  DISC-GRAN 512B and DISC-MAX 2T, the same as the partition under it
+  (`nvme0n1p3`). A device-mapper layer that dropped discards would
+  show 0 there. So TRIM passes through the encryption to the drive.
+- **Not read:** `/etc/crypttab` itself (it needs sudo), so whether
+  the pass-through comes from a crypttab `discard` option or from the
+  LUKS2 header's `allow-discards` flag is not known. That changes
+  nothing about the result.
 - **What TRIM through LUKS reveals:** not contents. Someone with the
   disk but not the passphrase can see which blocks are unused, and so
   roughly how full the disk is, that the filesystem is btrfs, and in
@@ -474,13 +481,14 @@ matter against a lost or stolen machine that was off.
 
 ## Checks on the Asus (read-only)
 
-To turn the inferences above into results:
+To turn the inferences above into results. Item 12's main question is
+answered (8 Dec, `lsblk --discard`: TRIM reaches the SSD); the first two
+lines below only say where the setting comes from.
 
 ```
-# 12. Does the LUKS layer pass TRIM through?
-cat /etc/crypttab
+# 12. Where the TRIM pass-through is set (crypttab or the LUKS2 header)
+sudo cat /etc/crypttab
 sudo cryptsetup luksDump "$(sudo blkid -t TYPE=crypto_LUKS -o device | head -1)" | grep -i flags
-lsblk --discard
 
 # 2. Does a deleted picture's thumbnail stay?
 #    (open ~/Pictures in Dolphin with previews on first, then delete one
@@ -506,7 +514,8 @@ rpm-ostree status
 
 1. **The guide and the `nexus security` lines.** These are documentation
    only and change nothing on the machine:
-   - TRIM (12): one line saying TRIM passes through the encryption, and
+   - TRIM (12): one line saying TRIM passes through the encryption
+     (confirmed on the Asus), and
      what that does and does not reveal;
    - the old password in the rollback entry (8);
    - a crypto-erase guide for giving a disk away (12).
