@@ -31,6 +31,33 @@ releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
 
+**Patch 170 (0.2.34, branch ci-build-memory): the Tests workflow's release build ran out of memory on main.** By Claude, 8 Dec. Committed locally, not pushed. CI only; the program is unchanged, so the version stays 0.2.34.
+- **What happened.** Run #48 (push to main, merge of PR #10): the
+  release job's Build step died after 1.5 minutes, every compile
+  "Terminated" and "The runner has received a shutdown signal". The
+  two reruns hung until the 30-minute job limit, with no log saved.
+- **Why.** `cmake --build build --parallel` with no number becomes
+  `make -j` with no limit: the log shows all ~170 files starting within
+  two seconds. That many compilers at once ran the runner out of memory
+  and took the runner down with it. The PR runs had done the same (42
+  compiles started in one second) and were lucky. Nothing differs
+  between push and pull_request in the workflow; no LTO. The sanitizers
+  job was fine because it already used `-j2`. Build-step times before:
+  2–3 minutes in every successful run since 20 Nov (the 13–17 minutes
+  is the whole job, tests included).
+- **Fix (.github/workflows/tests.yml, release job).** A new step prints
+  `nproc` and `free -h` and picks the number of compilers: one per 2 GB
+  of available memory, at most `nproc`, at least 1. Build uses that
+  number, has its own 20-minute limit and prints `free -h` afterwards.
+  The job limit is 45 minutes (was 30). No test was removed or skipped.
+- **Verified.** The new step's script run here (12 processors, 7 GB
+  available → 3 compilers); YAML parses; build with `--parallel 3` and
+  `ctest`: 934 tests, 100% passed (5 skipped as before, need `rpm` or
+  root). `tools/check-shell-quoting.py`: 0. **Not verified:** a run on
+  GitHub's runner — it needs the push. **Test needed:** after pushing,
+  the release job's log should show the runner's size and a Build of a
+  few minutes.
+
 **Patch 169 (0.2.34, branch f45): fixes from the cloud review (`/code-review ultra`, PR #10).** By Claude, 8 Dec. Committed locally, not pushed.
 - **`sudo nexus doctor --apply` could never work on btrfs (fixed).** It
   asked `rpm-ostree kargs --replace=rootflags=subvol=root,compress=zstd:1`.
