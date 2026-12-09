@@ -125,7 +125,7 @@ RUN cmake -S /src -B /build \
         -DNEXUS_BUILD_TESTS=OFF \
         -DNEXUS_BUILD_SHOP=ON \
         -DNEXUS_COMMIT_OVERRIDE="${NEXUS_COMMIT}" \
-    && cmake --build /build --parallel \
+    && cmake --build /build --parallel "$(nproc)" \
     && bash /src/tools/check-hardening.sh \
            --expect=fortify,assertions,cet,stack-clash \
            /build/cli/nexus /build/gui/shop/nexus-shop
