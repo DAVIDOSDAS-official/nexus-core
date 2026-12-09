@@ -31,6 +31,40 @@ releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
 
+**Patch 171 (0.2.34, branch ci-build-memory-2): the same memory fix for the weekly image's tests job.** By Claude, 8 Dec. Committed locally, not pushed. CI only; version stays 0.2.34.
+- **What happened.** Weekly image #131 (manual run on main after PR
+  #11): the `tests` job's Tests step was cut off 2m10s in, then the job
+  hung until cancelled at 35 minutes (limit 30); no log was kept (the
+  runner was gone). `build` and `sign` were skipped. Same cause as patch
+  170: `cmake --build build --parallel` with no number.
+- **Fix (.github/workflows/weekly-image.yml, `tests` job only).** The
+  one Tests step is split into Tools (apt, 20 min as before), "Runner
+  size and build parallelism" (prints `nproc` and `free -h`, one
+  compiler per 2 GB available, at most `nproc`, at least 1), Build
+  (20 min, prints `free -h` after) and Tests (the same `ctest`, 20 min).
+  Job limit 45 minutes (was 30). `build`, `sign` and publishing are
+  untouched; no test removed or skipped.
+- **Checked the rest of CI.** `grep` of `.github/`: no other `cmake
+  --build` without a count. installer-iso.yml compiles no C++ (it takes
+  the signed image and builds the ISO): unchanged. tests.yml was fixed in
+  patch 170; its sanitizers job already uses `-j2`.
+- **image/Containerfile (9 Dec, commit 2a3db40, David asked for it):**
+  the nexus compile inside `podman build` (weekly `build` job) also ran
+  `cmake --build /build --parallel` with no count; now `--parallel
+  "$(nproc)"` (4 on the runner). Nothing else in the Containerfile
+  changed. **Verified:** `localhost/nexus-os:f45-kde` rebuilt from
+  2a3db40 on Pop!_OS + podman (image 0b8a3f41b44b,
+  f45-build-kde-0.2.34-20261209-070031.log): the step ran with
+  `--parallel "$(nproc)"`, check-hardening verified every protection on
+  nexus and nexus-shop, build exit 0, `nexus --version` in the image:
+  `nexus 0.2.34 (2a3db40)`. The one `dracut[E]` line in the log is
+  also in the 8 Dec build and did not stop either.
+- **Verified.** YAML parses, step names as intended;
+  `tools/check-shell-quoting.py`: 0; build with `--parallel 3` and
+  `ctest`: 934 tests, 100% passed, including ReleaseGuard (which reads
+  weekly-image.yml). **Not verified / Test needed:** a weekly-image run
+  on GitHub, after the push.
+
 **Patch 170 (0.2.34, branch ci-build-memory): the Tests workflow's release build ran out of memory on main.** By Claude, 8 Dec. Committed locally, not pushed. CI only; the program is unchanged, so the version stays 0.2.34.
 - **What happened.** Run #48 (push to main, merge of PR #10): the
   release job's Build step died after 1.5 minutes, every compile
