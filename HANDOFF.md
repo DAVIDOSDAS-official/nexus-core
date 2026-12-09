@@ -48,11 +48,17 @@ Fedora versions: 43 44".
   --build` without a count. installer-iso.yml compiles no C++ (it takes
   the signed image and builds the ISO): unchanged. tests.yml was fixed in
   patch 170; its sanitizers job already uses `-j2`.
-- **Not changed, open:** `image/Containerfile` also runs `cmake --build
-  /build --parallel` with no count, inside `podman build` in the
-  weekly `build` job. Fewer files (no tests), and it has never failed,
-  but it is the same risk. Left alone because it is the image build;
-  a one-line cap there is the next step if wanted.
+- **image/Containerfile (9 Dec, commit 2a3db40, David asked for it):**
+  the nexus compile inside `podman build` (weekly `build` job) also ran
+  `cmake --build /build --parallel` with no count; now `--parallel
+  "$(nproc)"` (4 on the runner). Nothing else in the Containerfile
+  changed. **Verified:** `localhost/nexus-os:f45-kde` rebuilt from
+  2a3db40 on Pop!_OS + podman (image 0b8a3f41b44b,
+  f45-build-kde-0.2.34-20261209-070031.log): the step ran with
+  `--parallel "$(nproc)"`, check-hardening verified every protection on
+  nexus and nexus-shop, build exit 0, `nexus --version` in the image:
+  `nexus 0.2.34 (2a3db40)`. The one `dracut[E]` line in the log is
+  also in the 8 Dec build and did not stop either.
 - **Verified.** YAML parses, step names as intended;
   `tools/check-shell-quoting.py`: 0; build with `--parallel 3` and
   `ctest`: 934 tests, 100% passed, including ReleaseGuard (which reads
