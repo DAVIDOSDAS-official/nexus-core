@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 8 December 2026. Paste this at the start of a new session; it is
+Updated 16 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.34** (patches 1–169). **934 automated tests**: 929 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (8 Dec, on Pop!_OS, branch f45, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.35** (patches 1–172). **937 automated tests**: 932 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (16 Dec, on Pop!_OS, branch doctor-local-origin, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,42 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 172 (0.2.35, branch doctor-local-origin): `nexus doctor` called a machine rebased to ghcr.io "installed from a local image".** By Claude, 16 Dec. Committed locally, not pushed. For after Preview 5 (David: small, not now).
+- **Found (David, the Asus).** Installed from the local 0.2.32 test ISO,
+  then moved with `sudo rpm-ostree rebase
+  ostree-image-signed:docker://ghcr.io/davidosdas-official/nexus-core:kde`.
+  The booted deployment follows ghcr.io, `nexus rebase` says "Follows:
+  ...ghcr..., Updates: yes", and `nexus update --check` reached the
+  registry, yet doctor's Updates check said "Installed from a local
+  image, so there is nowhere to update from".
+- **Cause.** doctor searched the whole `rpm-ostree status` (or `bootc
+  status`) text for `localhost/`. The older deployment, kept for
+  rollback, still names `localhost/nexus-os:f45-kde`, so any machine
+  installed locally and rebased later was called local until that
+  entry went away.
+- **Fix.** New `isLocalImageOrigin` and `followsLocalImage` in
+  system/rollback (pure). doctor reads the booted deployment's origin
+  (`readDeployments()`, the same one `nexus rebase` and `nexus update`
+  use) once, before the check, and decides by it: is the registry after
+  the transport `localhost`, for every transport form
+  (`ostree-unverified-registry:`, `ostree-unverified-image:containers-storage:`,
+  `docker://`). Only when no booted entry can be read does it fall back
+  to the old whole-text search. The signing part of the check uses the
+  same origin as before (only moved up).
+- **Tests (+3, tests/unit/rollback_test.cpp).**
+  `InstalledLocalNowFollowsGhcrIsNotLocal` (the Asus: booted ghcr.io,
+  rollback entry localhost; fails on the old check, which found the
+  rollback entry's `localhost/`), `BootedLocalImageIsLocal` (each
+  transport form; `localhost` inside a ghcr path is not the registry),
+  `LocalImageFallsBackToStatusText`.
+- **Verified.** Build and `ctest`: 937 tests, 932 passed, 5 skipped, 0
+  failed (log ctest-0.2.35-20261216-134252.log, written to Claude's
+  scratchpad because the privacy guard blocks the nexus-test-logs
+  folder; David to copy it there). `tools/check-shell-quoting.py`: 0.
+- **Test needed (Asus).** `nexus doctor` should say "Image-based;
+  updates are new signed images." (or the layered-packages line), with
+  no "nowhere to update from". Not run: sanitizer build.
 
 **Patch 171 (0.2.34, branch ci-build-memory-2): the same memory fix for the weekly image's tests job.** By Claude, 8 Dec. Committed locally, not pushed. CI only; version stays 0.2.34.
 - **What happened.** Weekly image #131 (manual run on main after PR

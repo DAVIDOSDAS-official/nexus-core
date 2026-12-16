@@ -7,6 +7,7 @@
 
 #include <nexus/system/leftovers.hpp>
 #include <nexus/system/network_firmware.hpp>
+#include <nexus/system/rollback.hpp>
 #include <nexus/system/root_fstab.hpp>
 #include <nexus/system/transaction_log.hpp>
 
@@ -1131,6 +1132,16 @@ int commandDoctor(
 
         updates.check = "Updates";
 
+        // The booted deployment's origin: what this machine updates
+        // from, the same answer `nexus rebase` and `nexus update` use.
+        std::string origin;
+        for (const auto& d : readDeployments()) {
+            if (d.booted) {
+                origin = d.image;
+                break;
+            }
+        }
+
         if (!status.ok || status.text.empty()) {
             updates.health = nexus::Health::Unknown;
             updates.detail =
@@ -1139,8 +1150,11 @@ int commandDoctor(
             if (::geteuid() != 0) {
                 updates.suggestion = "sudo nexus doctor";
             }
-        } else if (status.text.find("localhost/") !=
-                   std::string::npos) {
+        } else if (nexus::system::followsLocalImage(origin, status.text)) {
+            // 0.2.35, the Asus (16 Dec): this searched the whole status
+            // for "localhost/", and the rollback entry of a machine
+            // installed from a local ISO and rebased to ghcr.io still
+            // names the local image. The booted origin decides now.
             updates.health = nexus::Health::Warning;
             updates.detail =
                 "Installed from a local image, so there is nowhere "
@@ -1184,13 +1198,6 @@ int commandDoctor(
             // signature check, while `nexus security` on the same
             // machine warned about exactly that. One answer now
             // (updateSigningOf), and a warning here too.
-            std::string origin;
-            for (const auto& d : readDeployments()) {
-                if (d.booted) {
-                    origin = d.image;
-                    break;
-                }
-            }
             const nexus::system::UpdateSigning signing = updateSigningOf(origin);
             if (signing == nexus::system::UpdateSigning::PolicyMissing) {
                 updates.health = nexus::Health::Warning;
