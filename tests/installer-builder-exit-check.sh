@@ -5,6 +5,9 @@
 #
 #     tests/installer-builder-exit-check.sh <source dir>
 #
+# 0.2.36: case 10, old builds without a name are pruned from both
+# storages (the user's and root's) on the way out.
+#
 # 0.2.33: case 8, the helper image is removed when the build fails.
 #
 # 0.2.31: also the AppArmor branch (cases 4-6): the builder's own
@@ -47,7 +50,7 @@ pass() { echo "ok: $1"; }
 
 cat > "${STUB}/sudo" <<'EOF'
 #!/usr/bin/env bash
-exec "$@"
+STUB_AS_ROOT=1 exec "$@"
 EOF
 cat > "${STUB}/df" <<'EOF'
 #!/usr/bin/env bash
@@ -67,6 +70,11 @@ case "$1" in
     load) cat > /dev/null; exit 0 ;;
     build) echo "build $*" >> "${log}"; exit 0 ;;
     rmi) echo "$*" >> "${log}"; exit 0 ;;
+    image)
+        if [ "$2" = prune ]; then
+            echo "prune $([ "${STUB_AS_ROOT:-0}" = 1 ] && echo root || echo user) ${*:3}" >> "${log}.order"
+        fi
+        exit 0 ;;
     run)
         if printf '%s\n' "$@" | grep -qx -- '--type'; then
             printf '%s\n' "$@" > "${log}.builder-args"
@@ -223,7 +231,7 @@ fi
 #    the profile, remove -- also though the build failed.
 AA_POLICY="${WORK}/aa-bwrap" run_case aa none
 if check_stopped aa "bwrap-userns-restrict loaded"; then
-    order="$(sed "s|${SRC}/||" "${WORK}/aa.calls.order" | tr '\n' ';')"
+    order="$(grep -v "^prune " "${WORK}/aa.calls.order" | sed "s|${SRC}/||" | tr '\n' ';')"
     if [ "${order}" = "apparmor_parser -r image/apparmor/nexus-iso-builder;builder;apparmor_parser -R image/apparmor/nexus-iso-builder;" ]; then
         pass "bwrap-userns-restrict loaded: profile loaded, builder run, profile removed after the failure"
     else
@@ -254,7 +262,7 @@ fi
 
 # 7. Stopped while the builder runs: the profile is still removed.
 STUB_KILL=1 AA_POLICY="${WORK}/aa-bwrap" run_case aakill none
-order="$(sed "s|${SRC}/||" "${WORK}/aakill.calls.order" 2>/dev/null | tr '\n' ';')"
+order="$(grep -v "^prune " "${WORK}/aakill.calls.order" | sed "s|${SRC}/||" 2>/dev/null | tr '\n' ';')"
 if [ "${order}" = "apparmor_parser -r image/apparmor/nexus-iso-builder;builder;apparmor_parser -R image/apparmor/nexus-iso-builder;" ] \
         && [ "$(cat "${WORK}/aakill.status")" != 0 ]; then
     pass "stopped during the build: the profile is removed on the way out"
@@ -296,6 +304,20 @@ if [ "$(cat "${WORK}/late.status" 2>/dev/null)" = 1 ] \
 else
     fail "a later step fails: did not stop there (status $(cat "${WORK}/late.status" 2>/dev/null))"
 fi
+
+# 10. 0.2.36, 17 Dec (about 40 GB of old builds filled the disk): on
+#     the way out, images left without a name are pruned from the
+#     user's storage and from root's, after the builder -- with
+#     CLEAN=yes and with CLEAN=no, and when a later step fails.
+for name in clean ci late; do
+    order="$(tr '\n' ';' < "${WORK}/${name}.calls.order" 2>/dev/null)"
+    case "${order}" in
+        *"builder;"*"prune user -f;"*"prune root -f;"*)
+            pass "${name}: old builds pruned from both storages after the builder" ;;
+        *)
+            fail "${name}: not pruned from both storages after the builder: ${order}" ;;
+    esac
+done
 
 if [ "${failures}" -ne 0 ]; then
     echo "${failures} failed"

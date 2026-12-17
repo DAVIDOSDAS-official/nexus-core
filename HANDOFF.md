@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 16 December 2026. Paste this at the start of a new session; it is
+Updated 17 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.35** (patches 1–172). **937 automated tests**: 932 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (16 Dec, on Pop!_OS, branch doctor-local-origin, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.36** (patches 1–173). **938 automated tests**: 933 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (17 Dec, on Pop!_OS, branch doctor-local-origin, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,42 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 173 (0.2.36, branch doctor-local-origin): the build scripts remove old nameless images after each build.** By Claude, 17 Dec. Committed locally, not pushed.
+- **Found (David, 17 Dec).** Old local builds had filled the disk,
+  about 40 GB. Each rebuild moves the tags (`localhost/nexus-os:<stage>`,
+  the ISO's copy in root's storage) to the new images; podman keeps the
+  old ones without a name until they are pruned.
+- **Fix.** `image/build.sh` runs `podman image prune -f` after the last
+  stage is built and tagged. Only after a build that finished: after a
+  failed one the leftovers are the cache that makes the next try quicker,
+  and the next finished build clears them. `image/build-installer.sh`
+  runs `podman image prune -f` and `sudo podman image prune -f` (root's
+  storage, where the ISO builder reads the image) in its exit handler, so
+  on every run, also a failed or stopped one, and also with CLEAN=no.
+  `image prune` without `-a` removes only images that have no name and
+  no container using them: every tagged image stays, the one just built
+  included. In root's storage that also covers nameless images that are
+  not Nexus's (there is no way to tell them apart, and nothing can use an
+  image with no name). A prune that fails prints the command to run by
+  hand and does not change the build's result. CI (weekly-image.yml)
+  is not changed: its runners are thrown away after each run.
+- **Tests.** New `ImageBuildPrunesOldBuilds`
+  (tests/image-build-prune-check.sh): build.sh with a stand-in podman
+  prunes once, after the last stage and the tag; a failed stage prunes
+  nothing; no `-a` or `system prune`. `InstallerBuildStopsWhenBuilderFails`
+  case 10: both storages are pruned after the builder with CLEAN=yes,
+  with CLEAN=no and when a later step fails (the stand-in sudo marks
+  root's calls). Both checks were run against the old scripts first and
+  failed there, as they should.
+- **Verified.** ctest 938: 933 passed, 5 skipped (the same five), 0
+  failed; shell-quoting check 0. Log kept in the session scratchpad
+  (ctest-0.2.36-20261217-074058.log), to be copied to the
+  nexus-test-logs folder.
+- **Not run.** A real image or ISO build (needs about an hour and the
+  disk space this is meant to free): **Test needed** on the next local
+  build. After it, `podman images -f dangling=true` and
+  `sudo podman images -f dangling=true` should list nothing.
 
 **Patch 172 (0.2.35, branch doctor-local-origin): `nexus doctor` called a machine rebased to ghcr.io "installed from a local image".** By Claude, 16 Dec. Committed locally, not pushed. For after Preview 5 (David: small, not now).
 - **Found (David, the Asus).** Installed from the local 0.2.32 test ISO,

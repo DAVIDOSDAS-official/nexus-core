@@ -59,6 +59,18 @@ done
 
 podman tag "${TAG}:final" "${TAG}:latest"
 
+# Old builds go (0.2.36, 17 Dec: about 40 GB of them had filled the
+# disk). Every rebuild moves the stage tags to the new images and
+# leaves the old ones without a name; podman keeps them until told
+# otherwise. `image prune` removes only images with no name that no
+# container uses, so the images just built, and anything else with a
+# tag, stay. Only after a build that finished: after a failed one the
+# leftovers are the cache that makes the next try quicker, and the
+# next build that finishes clears them.
+echo
+echo "Removing old builds that no longer have a name (podman image prune)."
+podman image prune -f > /dev/null || echo "Could not remove old builds; to do it by hand: podman image prune -f" >&2
+
 echo
 echo "Built ${TAG}:latest"
 echo

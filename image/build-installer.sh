@@ -244,6 +244,18 @@ on_exit() {
         sudo podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
         podman rmi "${BUILDROOT}" > /dev/null 2>&1 || true
     fi
+    # 0.2.36, 17 Dec: old builds filled the disk (about 40 GB). Each
+    # run loads the image into root's storage again and pulls or
+    # builds new copies in the user's; the copies they replace lose
+    # their name and stay. `image prune` removes only images with no
+    # name that no container uses, so ${IMAGE} and every tagged image
+    # stay. Both storages, every run, also a failed one, and also with
+    # CLEAN=no: an image without a name is nothing anyone can look at.
+    echo "Removing old builds that no longer have a name (podman image prune, both storages)."
+    podman image prune -f > /dev/null 2>&1 \
+        || echo "Could not prune your images; by hand: podman image prune -f" >&2
+    sudo podman image prune -f > /dev/null 2>&1 \
+        || echo "Could not prune root's images; by hand: sudo podman image prune -f" >&2
 }
 trap on_exit EXIT
 echo "Making the builder's helper (${BUILDROOT}): repository files in /etc."
