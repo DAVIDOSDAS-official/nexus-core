@@ -3,7 +3,7 @@
 Updated 30 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.42** (patches 1–174 and 180). **942 automated tests**: 937 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch update-download-retry, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.42** (patches 1–174, 177, 178 and 180, together on the branch small-fixes; 175 and 176 are on live-wallpaper, 179 on continuity-plan). **943 automated tests**: 938 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch small-fixes, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -111,7 +111,6 @@ Fedora versions: 43 44".
 - **Not run:** the full image build (disk 99% full). **Test needed:** the
   switch in System Settings (it is called "Donation Request") on a Nexus
   machine.
-
 
 **Patch 174 (0.2.37, branch kde-upower): the KDE edition gets `upower`, the service KDE reads the battery through.** By Claude, 30 Dec. Committed locally, not pushed.
 - **Found** while planning Showcase. The local KDE image (0.2.34) has
