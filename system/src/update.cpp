@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <initializer_list>
 
 #include <nexus/system/json.hpp>
 #include <nexus/system/process.hpp>
@@ -508,6 +509,53 @@ StagedResult judgeStaged(const std::string& confirmed,
         return StagedResult::Older;
     }
     return StagedResult::AsConfirmed;
+}
+
+bool temporaryDownloadError(const std::string& errors) {
+    std::string text = errors;
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const auto saysAny = [&](std::initializer_list<const char*> words) {
+        return std::any_of(words.begin(), words.end(), [&](const char* word) {
+            return text.find(word) != std::string::npos;
+        });
+    };
+    // First, and whatever else is said: trying again must never look
+    // like a way around a check, and a full disk only gets fuller.
+    if (saysAny({"signature", "policy", "gpg", "sigstore", "cosign", "rekor",
+                 "certificate", "x509",
+                 "unauthorized", "forbidden", "denied", "authentication",
+                 "digest did not match", "digest mismatch", "checksum", "corrupt",
+                 "no space left", "min-free-space", "disk quota", "not enough space",
+                 "read-only file system", "input/output error",
+                 "cancel", "sigint"})) {
+        return false;
+    }
+    // Only the image's download. "Connection refused" or "timeout" can
+    // also come from the system bus or a package repository.
+    if (!saysAny({"failed to invoke method", "fetching blob", "reading blob",
+                  "fetching layer", "unencapsulating", "importing:",
+                  "pinging container registry"})) {
+        return false;
+    }
+    return saysAny({"blob unknown", "unexpected eof",
+                    "connection reset", "connection refused", "connection timed out",
+                    "i/o timeout", "handshake timeout", "context deadline exceeded",
+                    "client.timeout", "temporary failure in name resolution",
+                    "no such host", "server misbehaving", "network is unreachable",
+                    "no route to host", "stream error", "goaway",
+                    "too many requests", "toomanyrequests",
+                    "internal server error", "bad gateway", "service unavailable",
+                    "gateway timeout"});
+}
+
+int secondsBeforeTry(int next) {
+    // The Asus's blob was back within minutes, not seconds.
+    return next <= 2 ? 30 : 120;
+}
+
+std::string downloadServerName(const std::string& imageReference) {
+    return imageReference.rfind("ghcr.io/", 0) == 0 ? "GitHub" : "The download server";
 }
 
 // One answer to "is this machine's update signature-checked?" (0.1.95,

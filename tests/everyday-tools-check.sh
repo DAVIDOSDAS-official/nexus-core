@@ -27,7 +27,10 @@
 #   - GTK apps get minimize, maximize and close (0.2.25, the Acer:
 #     Firefox had only close): kde-gtk-config in the KDE edition, and
 #     the button layout default copied, compiled and read back;
-#   - KDE can read the battery (0.2.37): upower in the KDE edition.
+#   - KDE can read the battery (0.2.37): upower in the KDE edition;
+#   - KDE's yearly request for a donation is off by default (0.2.40), in
+#     kded5rc, the file kded6 really reads; not locked, so a person can
+#     turn it on; and the build stops if kded6 changes its file.
 #
 # --self-test takes each of those out of a copy of the tree and
 # requires this check to notice.
@@ -154,6 +157,14 @@ check() {
     printf '%s\n' "${text}" | grep -E "^RUN .*glib-compile-schemas --strict .*gsettings get org\.gnome\.desktop\.wm\.preferences button-layout.*minimize,maximize,close.*exit 1" > /dev/null ||
         { echo "MISSING: the build does not read the GTK button layout back"; problems=$((problems + 1)); }
 
+    local services="${root}/image/background-services/kded5rc"
+    [ "$(grep -vE '^(#|$)' "${services}" 2>/dev/null)" = "$(printf '[Module-donationmessage]\nautoload=false')" ] ||
+        { echo "MISSING: KDE's donation notification is not simply off, and changeable, in kded5rc"; problems=$((problems + 1)); }
+    printf '%s\n' "${text}" | grep -qx 'COPY image/background-services/kded5rc /etc/xdg/kded5rc' ||
+        { echo "MISSING: kded5rc is not copied to /etc/xdg"; problems=$((problems + 1)); }
+    printf '%s\n' "${text}" | grep -E '^RUN .*/usr/bin/kded6 .*grep -aqF kded5rc.*exit 1' > /dev/null ||
+        { echo "MISSING: the build does not check that kded6 reads kded5rc"; problems=$((problems + 1)); }
+
     return "${problems}"
 }
 
@@ -168,9 +179,10 @@ if [ "${1:-}" = "--self-test" ]; then
     while IFS='|' read -r name file expr expect; do
         rm -rf "${WORK}/t"; mkdir -p "${WORK}/t/image/prompt" "${WORK}/t/image/spectacle" \
             "${WORK}/t/image/generated" "${WORK}/t/components/profiles" "${WORK}/t/components/aliases" \
-            "${WORK}/t/image/first-boot" "${WORK}/t/image/gtk"
+            "${WORK}/t/image/first-boot" "${WORK}/t/image/gtk" \
+            "${WORK}/t/image/background-services"
         for f in image/Containerfile image/spectacle/spectaclerc components/profiles/kde.profile \
-                 image/first-boot/nexus-setup-reminder \
+                 image/first-boot/nexus-setup-reminder image/background-services/kded5rc \
                  components/aliases/rpm.aliases image/generated/kde.rpm.list \
                  image/gtk/90_nexus-window-buttons.gschema.override; do
             cp "${ROOT}/${f}" "${WORK}/t/${f}"
@@ -209,15 +221,19 @@ battery resolves elsewhere|components/aliases/rpm.aliases|s/^Resolves-To: upower
 close only|image/gtk/90_nexus-window-buttons.gschema.override|s/:minimize,maximize,close/appmenu:close/|lacks minimize and maximize
 layout not copied|image/Containerfile|/^COPY image\/gtk\/90_nexus-window-buttons/d|is not copied
 layout not read back|image/Containerfile|s/exit 1; }; \\$/true; }; \\/|does not read the GTK button layout back
+donation on|image/background-services/kded5rc|s/autoload=false/autoload=true/|donation notification is not simply off
+donation locked off|image/background-services/kded5rc|s/^autoload=/autoload[$i]=/|donation notification is not simply off
+kded6rc instead|image/Containerfile|s/ \/etc\/xdg\/kded5rc$/ \/etc\/xdg\/kded6rc/|kded5rc is not copied
+kded6 not checked|image/Containerfile|s/grep -aqF kded5rc/true/|does not check that kded6 reads kded5rc
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 28 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 32 planted removals were caught."
     exit "${failures}"
 fi
 
 ROOT="${1:-}"
 [ -d "${ROOT}" ] || { echo "Use: $0 <source tree>" >&2; exit 2; }
 if check "${ROOT}"; then
-    echo "rsync, parted, the prompt, Spectacle's defaults and the disk manager are in; the KDE edition's beginner set too, KDE Connect closed; GTK apps get minimize and maximize; KDE can read the battery."
+    echo "rsync, parted, the prompt, Spectacle's defaults and the disk manager are in; the KDE edition's beginner set too, KDE Connect closed; GTK apps get minimize and maximize; KDE can read the battery; KDE's donation notification is off by default."
     exit 0
 fi
 exit 1
