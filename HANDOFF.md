@@ -43,9 +43,12 @@ Fedora versions: 43 44".
 - **Passed:** the theme tests (one new), `SceneEngine` (three new planted
   faults), 23 situations and the settings page in a KDE session in a
   container.
-- **Not run:** CPU, GPU and power of the new Full. One try was thrown away:
-  the test window was covered, and a covered window is not drawn although
-  the picture counter goes on.
+- **Measured in a test window on the Acer, not in KDE** (5 clean runs):
+  Full takes 12% CPU and about 36% GPU, over its limits (6% and 25%), and
+  about 2 W less than Ultra. Whether it meets its 2.5 W limit is not
+  settled: 1.4 W above the average ordinary picture, 2.9 W above the
+  quietest. 13 of 32 runs were left out; the rule and their numbers are in
+  docs/SHOWCASE.md. **Test needed:** the same in KDE on a Nexus laptop.
 
 **Patch 175 (0.2.38, branch live-wallpaper): the live wallpaper, as an engine that reads a theme folder.** By Claude, 30 Dec. Committed locally, not pushed. The branch starts from kde-upower and has showcase-plan merged in.
 - **What.** `gui/scene/` (Qt library `org.nexus.scene`, one shader, a Plasma

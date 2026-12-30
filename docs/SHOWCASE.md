@@ -769,10 +769,9 @@ its limit, the shader is made lighter and measured again before step 3.
 
 ### Test-window result, 30 December 2026 (not a KDE result)
 
-**Measured before 0.2.39: "Full" in these tables is what is now called
-Ultra** (60 pictures a second). The new Full, at 30, is not measured yet:
-one try was thrown away because the test window was covered, and a covered
-window is not drawn.
+**The first tables were measured before 0.2.39: "Full" there is what is
+now called Ultra** (60 pictures a second). The new Full, at 30, is in "The
+new Full" below.
 
 The Acer (Swift SFG16-71, i7-1355U, Iris Xe, 3200x2000 at 120 Hz), plugged
 in, on Pop!_OS with COSMIC. The engine ran in a 960x600 window
@@ -811,4 +810,32 @@ busy drawing.
 - The runs are shorter than the 60 seconds asked for above, and COSMIC's
   share says nothing certain about KDE's. The real answer comes from Nexus.
 
-Step 2 is not done until the numbers are written down here.
+#### The new Full (0.2.39), measured the same day, 10:42 to 10:55
+
+Same laptop, same window, plugged in, 14 seconds a run, the levels in
+changing order. Power, CPU and GPU come from the same run.
+
+| | Runs | Power, lowest to highest | Average | CPU: ours | GPU: ours | GPU: COSMIC |
+|---|---|---|---|---|---|---|
+| Ordinary picture | 6 | 3.1–6.3 W | 4.5 W | 0–0.1% | 0–0.1% | 0–10% |
+| Balanced | 4 | 4.5–4.9 W | 4.7 W | 8% | 13–15% | 4–5% |
+| **Full** | 5 | 5.5–6.4 W | 6.0 W | 12% | 26–40% | 6–7% |
+| Ultra | 4 | 7.7–8.4 W | 8.0 W | 22–23% | 46–50% | 8% |
+
+- **Full draws about 2 W less than Ultra**, and half its CPU.
+- **Full's CPU and GPU are over their limits** (12% against 6%, about 36%
+  on average against 25%).
+- **Full's power limit is not settled.** It is 1.4 W above the average
+  ordinary picture (within 2.5 W), but 2.9 W above the two quietest ones
+  (3.1 W). The ordinary picture itself moved by 3 W, because other things
+  on the screen were changing.
+- **Left out: 13 of 32 runs.** The rule: COSMIC's own GPU use under 10%,
+  and our window really drawn. It was chosen after the first runs disagreed.
+  One Full run was hardly drawn (GPU 2.5%). Two were ordinary pictures at
+  6.9 and 8.4 W. In the other ten COSMIC used 29–41% of the GPU, and the
+  power was higher: Balanced 6.2–8.2 W, Full 8.9–12.0 W, Ultra 14.1–15.8 W.
+- **Unknown:** what kept COSMIC that busy. If it was something ordinary,
+  such as a window over ours, a moving wallpaper costs much more in daily
+  use than the table says. Look for this in the KDE measurement.
+
+Step 2 is not done until the numbers from Nexus are written down here.
