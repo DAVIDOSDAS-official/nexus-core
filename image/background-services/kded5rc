@@ -1,0 +1,12 @@
+# /etc/xdg/kded5rc -- Nexus's defaults for KDE's background services (0.2.40).
+#
+# KDE shows a notification once a year that asks for a donation to KDE.
+# On Nexus people take it for Nexus asking them for money. It is off
+# until somebody turns it on: System Settings > Background Services >
+# Donation Request. Their choice is kept in ~/.config/kded5rc and wins.
+#
+# The name is right: KDE 6's kded6 still reads kded5rc. Checked on the
+# Fedora 45 image (kf6-kded 6.32.0, 30 Dec): with this file the module is
+# not loaded; the same lines in kded6rc change nothing.
+[Module-donationmessage]
+autoload=false
