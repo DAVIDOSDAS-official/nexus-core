@@ -777,7 +777,19 @@ busy drawing.
   and GPU.
 - The GPU ran far below its top speed (1300 MHz), so "15% busy" is less
   work than it sounds. That is why power matters most.
-- **Power: not measured.** The counter needs the administrator password.
+- **Power**, the whole processor with its graphics chip, not the screen;
+  same window, 14 seconds a run, in changing order:
+
+  | | Runs | Lowest to highest | Average | Above the ordinary picture |
+  |---|---|---|---|---|
+  | Ordinary picture | 4 | 4.9–5.4 W | 5.1 W | |
+  | Still | 4 | 4.5–5.2 W | 4.9 W | nothing measurable |
+  | Balanced | 5 | 5.3–5.6 W | 5.5 W | about 0.4 W |
+  | Full | 3 | 8.7–9.3 W | 9.0 W | about 3.9 W |
+
+  Balanced **meets** its 1 W limit. Full is **over** its 2.5 W limit. Two
+  runs of the same still picture differ by up to 0.7 W, so 0.4 W is a
+  rough figure.
 - Already made lighter: before that, Balanced kept the chip busy for 34% of
   the time at this size, now 15%.
 - The runs are shorter than the 60 seconds asked for above, and COSMIC's

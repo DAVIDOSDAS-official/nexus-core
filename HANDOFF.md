@@ -47,7 +47,8 @@ Fedora versions: 43 44".
   with and without Plasma.
 - **Measured in a test window on the Acer, not in KDE:** Still costs
   nothing. Balanced and Full are over the plan's proposed limits (table in
-  docs/SHOWCASE.md). Power: not measured, needs the password.
+  docs/SHOWCASE.md). Power above an ordinary picture: Balanced about
+  0.4 W (limit 1 W, met), Full about 3.9 W (limit 2.5 W, over).
 - **Found on the way:** a failed `RUN --mount=type=bind` made podman empty
   the mounted folders (in a scratch copy). The image step uses COPY.
 - **Not run:** the full image build and the VM. **Needs real hardware
