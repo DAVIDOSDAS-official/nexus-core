@@ -42,7 +42,23 @@ Requires: desktop-session,
  font-metric-calibri,
  font-serif,
  battery-status,
- gtk-app-settings
+ gtk-app-settings,
+ power-profiles,
+ bluetooth-settings,
+ spell-checking,
+ image-formats,
+ video-thumbnails,
+ system-sounds,
+ scanner-drivers-hp,
+ rar-archives
+# From power-profiles on (0.2.43, 30 Dec 2026): parts that KDE packages
+# only recommend. An image installs no recommended packages, so each has
+# to be asked for by name; this was the fourth time one was missing.
+# Every one of these fixes something a person sees or hears: "power
+# profiles not available", no Bluetooth at all, spell checking without a
+# dictionary, WebP and TIFF pictures that do not open, videos without a
+# preview, silent notifications, HP scanners not found, RAR files Ark
+# cannot open. The ones left out are in docs/KDE-RECOMMENDED.md.
 # battery-status (0.2.37, 30 Dec 2026): KDE reads the battery through
 # the UPower service, and the image had powerdevil without upower. The
 # minimal edition has required it since 27 September.

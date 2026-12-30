@@ -34,6 +34,10 @@
 #     it is removed again (rpm-ostree cleanup --pending), the command
 #     fails, and the history says what happened -- never "staged"
 #   - if it could not be removed, the person is told so, and how
+#   - a download that breaks off is tried 3 times in all, waiting longer
+#     each time; a signature, policy or disk-space failure only once; the
+#     original error stays visible; downloaded layers are called kept only
+#     when they are there (0.2.42)
 #
 # What this cannot verify: what the real rpm-ostree, skopeo and
 # registry do. That needs the Asus (HANDOFF, patch 123).
@@ -98,6 +102,14 @@ case "$1" in
         [ -e "$STATE/status-unreadable" ] && [ -e "$STATE/upgraded" ] && exit 1
         cat "$STATE/status" ;;
     upgrade)
+        # A download that breaks off: one line of $STATE/failures per try,
+        # with a few more layers stored each time.
+        if [ -s "$STATE/failures" ]; then
+            head -n 1 "$STATE/failures" >&2
+            sed -i 1d "$STATE/failures"
+            [ -e "$STATE/keeps-layers" ] && printf 'layer\nlayer\n' >> "$STATE/layers"
+            exit 1
+        fi
         code="$(cat "$STATE/upgrade-exit" 2>/dev/null || echo 0)"
         if [ "$code" != 0 ]; then
             echo "error: Creating importer: failed to invoke method OpenImage"
@@ -125,6 +137,10 @@ cat "$STATE/inspect"
 EOF
 printf '#!/bin/sh\necho "flatpak $*" >> "$CALLS"\nexit 0\n' > "${BIN}/flatpak"
 printf '#!/bin/sh\necho "notify-send $*" >> "$CALLS"\nexit 0\n' > "${BIN}/notify-send"
+# Waiting between two tries takes no time here; the calls say how long.
+printf '#!/bin/sh\necho "sleep $*" >> "$CALLS"\n[ ! -e "$STATE/ctrl-c" ]\n' > "${BIN}/sleep"
+printf '#!/bin/sh\ncat "$STATE/layers"\n' > "${BIN}/ostree"
+chmod +x "${BIN}/sleep" "${BIN}/ostree"
 chmod +x "${BIN}/rpm-ostree" "${BIN}/skopeo" "${BIN}/flatpak" "${BIN}/notify-send"
 export CALLS STATE
 
@@ -170,6 +186,7 @@ setup() {
     status_text > "${STATE}/status"
     status_text > "${STATE}/status-clean"
     [ -n "${1:-}" ] && status_text "$1" "$2" > "${STATE}/status-after"
+    printf 'layer\nlayer\nlayer\n' > "${STATE}/layers"
     : > "${CALLS}"
 }
 
@@ -372,6 +389,93 @@ run --apply --yes
 expect "exit code" "${CODE}" 1
 expect "cleanup calls" "$(called 'rpm-ostree cleanup')" 0
 expect "history outcome" "$(last_field Outcome)" "failed"
+finish
+
+# ------------------------------------------------ 0.2.42: a broken-off download
+BLOB="error: Importing: Unencapsulating base: failed to invoke method GetBlob: fetching blob: blob unknown"
+
+begin "--apply: the registry loses a blob once -- tried again, and staged"
+setup "${NEWER}" "2026-11-17T03:40:55Z"; registry "${NEWER}" "2026-11-17T03:40:55Z" "${VERSION}"
+echo "${BLOB}" > "${STATE}/failures"
+run --apply --yes
+expect "exit code" "${CODE}" 0
+expect "upgrade calls" "$(called 'rpm-ostree upgrade')" 2
+expect "waits" "$(grep '^sleep' "${CALLS}" | tr '\n' ' ')" "sleep 30 "
+expect "deployment that starts next" "$(pending_now)" "${NEWER}"
+expect "history outcome" "$(last_field Outcome)" "staged"
+says "GitHub didn't answer, trying again in 30 seconds, 2 of 3"
+says "${BLOB}"
+finish
+
+begin "--apply: it fails three times -- nothing changed, what to run later, the error, what is kept"
+setup "${NEWER}" "2026-11-17T03:40:55Z"; registry "${NEWER}" "2026-11-17T03:40:55Z" "${VERSION}"
+printf '%s\n%s\n%s\n' "${BLOB}" "${BLOB}" "${BLOB}" > "${STATE}/failures"
+: > "${STATE}/keeps-layers"
+run --apply --yes
+expect "exit code" "${CODE}" 1
+expect "upgrade calls" "$(called 'rpm-ostree upgrade')" 3
+expect "waits" "$(grep '^sleep' "${CALLS}" | tr '\n' ' ')" "sleep 30 sleep 120 "
+expect "deployment that starts next" "$(pending_now)" ""
+expect "last line" "$(tail -n 1 "${OUT}")" "    ${BLOB}"
+says "3 of 3"
+says "nothing in the system itself changed"
+says "usually temporary"
+says "    sudo nexus update --apply"
+says "is kept (6 parts)"
+says_not "Done."
+case "$(last_field Outcome)" in
+    "failed: the system download broke off (tries: 3)") ;;
+    *) echo "    WRONG history: '$(last_field Outcome)'"; case_failed=1 ;;
+esac
+finish
+
+begin "--apply: no layer was stored -- nothing is called kept"
+setup "${NEWER}" "2026-11-17T03:40:55Z"; registry "${NEWER}" "2026-11-17T03:40:55Z" "${VERSION}"
+printf '%s\n%s\n%s\n' "${BLOB}" "${BLOB}" "${BLOB}" > "${STATE}/failures"
+run --apply --yes
+expect "exit code" "${CODE}" 1
+says_not "kept"
+finish
+
+for refusal in \
+    "error: failed to invoke method OpenImage: A signature was required, but no signature exists" \
+    "error: failed to invoke method OpenImage: Source image rejected: rejected by policy." \
+    "error: Importing: Unencapsulating base: No space left on device"; do
+    begin "--apply: tried once only: ${refusal}"
+    setup "${NEWER}" "2026-11-17T03:40:55Z"; registry "${NEWER}" "2026-11-17T03:40:55Z" "${VERSION}"
+    echo "${refusal}" > "${STATE}/failures"
+    run --apply --yes
+    expect "exit code" "${CODE}" 1
+    expect "upgrade calls" "$(called 'rpm-ostree upgrade')" 1
+    expect "waits" "$(called 'sleep')" 0
+    says "${refusal}"
+    says_not "trying again"
+    says_not "usually temporary"
+    finish
+done
+
+begin "--apply: a signature failure on the second try ends it there"
+setup "${NEWER}" "2026-11-17T03:40:55Z"; registry "${NEWER}" "2026-11-17T03:40:55Z" "${VERSION}"
+printf '%s\n%s\n' "${BLOB}" "error: A signature was required, but no signature exists" > "${STATE}/failures"
+run --apply --yes
+expect "exit code" "${CODE}" 1
+expect "upgrade calls" "$(called 'rpm-ostree upgrade')" 2
+says "A signature was required"
+says_not "usually temporary"
+finish
+
+begin "--apply: Ctrl-C while waiting -- no other try, and the record is finished"
+setup "${NEWER}" "2026-11-17T03:40:55Z"; registry "${NEWER}" "2026-11-17T03:40:55Z" "${VERSION}"
+echo "${BLOB}" > "${STATE}/failures"
+: > "${STATE}/ctrl-c"
+run --apply --yes
+expect "exit code" "${CODE}" 1
+expect "upgrade calls" "$(called 'rpm-ostree upgrade')" 1
+says "Stopped before trying again"
+case "$(last_field Outcome)" in
+    failed*) ;;
+    *) echo "    WRONG history: '$(last_field Outcome)'"; case_failed=1 ;;
+esac
 finish
 
 echo

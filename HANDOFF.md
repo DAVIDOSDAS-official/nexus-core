@@ -3,7 +3,7 @@
 Updated 30 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.39** (patches 1–176). **959 automated tests**: 954 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch live-wallpaper, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.44** (patches 1–178, 180 and 181, on the branch live-wallpaper with kde-laptop-parts merged in; 179 is on continuity-plan). **965 automated tests**: 960 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch live-wallpaper, normal build); `UpdateTrust`, one of the five, passed as root in a throwaway container. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,131 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 181 (0.2.43, branch kde-laptop-parts): power profiles, Bluetooth and six more parts KDE only recommends; Power & Battery always in new panels.** By Claude, 30 Dec. Committed locally, not pushed. From main after #16; patches 175, 176 and 179 are on other branches.
+- **Found** on the Asus: KDE said power profiles are not available. The
+  image installs no recommended packages, and powerdevil only recommends
+  the service behind the slider. The fourth gap of this kind.
+- **Power profiles: tuned-ppd**, Fedora's default. Measured in a container:
+  tuned-ppd 3 MiB on disk (8 packages), about 52 MB memory;
+  power-profiles-daemon 0.2 MiB, about 2 MB. Both offer KDE the same three
+  profiles. The memory is the only thing against tuned-ppd, not a strong
+  reason to leave Fedora's default.
+- **Also added**, each for something that visibly did not work: bluedevil
+  with bluez (there was no Bluetooth at all), kf6-sonnet-hunspell (spell
+  checking), qt6-qtimageformats (WebP, TIFF), ffmpegthumbs (video
+  previews), libcanberra-backend-pulse (notification sounds),
+  libsane-hpaio (HP scanners), unar (RAR in Ark). 23 packages, 26 MiB.
+  bluetooth.service is on, as in Fedora; it was not in the image before.
+- **Everything else KDE recommends** and we do not ship, with size and what
+  is missing without it: `docs/KDE-RECOMMENDED.md`.
+- **Panel:** `image/plasma/battery-in-panel.sh` changes one line of
+  Plasma's default panel at image build. With a battery, the tray of a
+  *new* panel has Power & Battery under "always shown". Plasma runs that
+  script only for an account without a panel. The build stops if Plasma
+  changes the line.
+- **Tried with real Plasma 6.8.4 in a container:** a new account with a
+  battery has the setting; one without a battery does not (the script was
+  pointed at an empty path, the container sees this machine's battery); an
+  account that already had its panel kept the file byte for byte. KDE's
+  power service listed three profiles and switched to each, tuned followed.
+  polkit ran without its sandbox and with a rule that allows the test user,
+  because a container has no real login. Ark opened a RAR file with unar
+  and not without it.
+- **Tests:** `BatteryInPanel` (new); `EverydayTools` checks the eight parts
+  and the panel step, 36 planted removals (was 32). The KDE list was
+  generated again in a container: eight new lines, nothing else changed.
+- **Merged into live-wallpaper (0.2.44):** all tests and the wallpaper
+  checks (theme tests, `SceneEngine`, its self-test) passed. The merged
+  engine was built on Fedora 45 and picked in a Plasma session in a
+  container, beside the new battery setting: on mains it moved (91% of the
+  points changed between two pictures), with UPower stopped it stood still
+  (0%). The 23 situations of patch 176 were not run again; their script is
+  not in the repository.
+- **Test needed** on the Asus with a real image: the slider, Bluetooth with
+  a real device, an HP scanner, notification sounds, and the battery in the
+  panel of a new account. No full image was built.
+
+**Patch 180 (0.2.42, branch update-download-retry): `nexus update --apply` tries a broken-off download again.** By Claude, 30 Dec. Committed locally, not pushed. From main; 0.2.38 to 0.2.41 and patches 175 to 179 are on other branches.
+- **Found** on the Asus: the update stopped at layer 52 of 132 with
+  "failed to invoke method GetBlob: fetching blob: blob unknown". The
+  registry had every blob minutes later.
+- **Fix.** Such a download error is tried 3 times in all, after 30 and
+  then 120 seconds, and Nexus says so ("GitHub didn't answer, trying
+  again in 30 seconds, 2 of 3"). If all fail: nothing in the system
+  itself changed, it is usually temporary, what to run later, and the
+  original error below. The history says the download broke off.
+- **Never tried again:** anything that mentions a signature, the policy,
+  a certificate, a refused login, a checksum, disk space or being
+  cancelled, also beside a network error; and any error not recognised.
+  A failed download of an added Fedora package is not tried again either.
+- **Are downloaded layers kept? Yes.** Tried with bootc 1.17.1 in a
+  container, against a local registry that lost one blob of 65: 23 layers
+  stayed stored, a second try asked for none of them, and the last one
+  fetched the other 42. rpm-ostree's source uses the same library and
+  stores each layer the same way. Nexus still counts them on the machine
+  (`ostree refs`) and says "kept" only when there are more than before.
+  Another system change that completes first removes them.
+- **Changed on the way:** rpm-ostree's errors now appear when it ends, not
+  while it runs, because Nexus reads them. Its progress is live as before.
+- **Tests.** `UpdateRetryTest` (4), and 8 new cases in `UpdateTrust`.
+- **Verified.** ctest 942: 937 passed, 5 skipped, 0 failed;
+  `UpdateTrust` as root in a throwaway Fedora 45 container: all 24 cases
+  passed, with stand-ins for rpm-ostree and the registry; shell-quoting
+  check 0.
+- **Test needed** on the Nexus laptop, with the real rpm-ostree: start
+  `sudo nexus update --apply` when an update is waiting, and turn the
+  network off for a minute during the download. It should say it tries
+  again, carry on, and say "chunk layers already present".
+
+**Patch 178 (0.2.41, branch build-container-cleanup): image/build.sh removes its own unfinished build containers.** By Claude, 30 Dec. Committed locally, not pushed.
+- **Found (the maintainer).** 136 leftover build containers ("Storage" in
+  `podman ps -a --external`) from interrupted builds kept about 50 GB of
+  old images alive, so the prune after each build (patch 173) could not
+  remove them.
+- **Cause.** podman removes these containers after a build that finished
+  or failed, but not after Ctrl+C or a kill (tried with podman 5.7).
+- **Fix.** Every build by the script gets a mark: a made-up host name
+  (`--add-host nexus-build-<pid>-<time>.invalid:127.0.0.1`), which podman
+  writes in the description of each container of that build. When the
+  script ends, fails or is stopped (Ctrl+C, TERM, closed terminal) it
+  removes the containers with such a mark, one by one by id. It also
+  does so at the start, for a build that was killed. A build still
+  running elsewhere is left alone (its mark is on a running command
+  line), and so is every container without the mark. The mark is not in
+  the image and the layer cache still works.
+- **Space.** Below 25 GB free where podman keeps images it warns and
+  builds on.
+- **Test (+1).** `ImageBuildRemovesOnlyItsOwnLeftovers`: a failed build,
+  Ctrl+C, TERM, leftovers of a killed build, another build still
+  running, other people's containers kept, the warning at 25 GB.
+- **Verified.** ctest 939: 934 passed, 5 skipped (the same five), 0
+  failed (ctest-0.2.41-20261230-1115.log); shell-quoting check 0. The
+  first full run had one failure, SpecsLogo, because the build folder
+  was outside the source tree; inside it, it passes. With real podman, a
+  tiny Containerfile and a storage of its own: Ctrl+C left 0 of the
+  build's 4 containers and both of another build's.
+- **Limits.** Only image/build.sh: a `podman build ...` typed by hand
+  (image/README.md) has no mark, so its leftovers stay. Leftovers from
+  before this patch have no mark either.
+- **Not run.** A real image build with it: **Test needed** at the next
+  local build.
+
+**Patch 177 (0.2.40, branch donation-notice-off): KDE's yearly donation notification is off by default.** By Claude, 30 Dec. Committed locally, not pushed.
+- **Why.** People think Nexus is asking them for money.
+- **Fix.** `/etc/xdg/kded5rc` turns off the background service
+  `donationmessage`. The build stops if kded6 no longer reads that file.
+- **Passed**, on the local Fedora 45 KDE image in a container (kf6-kded
+  6.32.0, Plasma 6.8.4): with kded5rc the service is not loaded and the
+  other 23 are; the same lines in `kded6rc` change nothing, so the report
+  from another distro is right. Turned on again through kded6's own
+  switch, it is saved in `~/.config/kded5rc` and stays on after a restart
+  of the service. The Background Services page uses the same file (read
+  from the program, not clicked).
+- `EverydayTools` checks it; its self-test plants four more faults (32).
+- **Not run:** the full image build (disk 99% full). **Test needed:** the
+  switch in System Settings (it is called "Donation Request") on a Nexus
+  machine.
 
 **Patch 176 (0.2.39, branch live-wallpaper): four levels, and themes must name author and licence.** By Claude, 30 Dec. Committed locally, not pushed.
 - **Levels.** Full draws 30 pictures a second instead of 60. The old Full is

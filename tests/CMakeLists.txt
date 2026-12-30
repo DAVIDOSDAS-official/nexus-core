@@ -100,6 +100,9 @@ add_test(NAME EverydayTools
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh ${PROJECT_SOURCE_DIR})
 add_test(NAME EverydayToolsSelfTest
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh --self-test ${PROJECT_SOURCE_DIR})
+# Power & Battery in the panel of new accounts with a battery (0.2.43).
+add_test(NAME BatteryInPanel
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/battery-in-panel-check.sh ${PROJECT_SOURCE_DIR})
 # fastfetch shows Nexus-CORE's logo and name, not Fedora's (0.2.22).
 add_test(NAME Fastfetch
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/fastfetch-check.sh ${PROJECT_SOURCE_DIR})
@@ -183,6 +186,12 @@ set_tests_properties(InstallerBuildStopsWhenBuilderFails PROPERTIES SKIP_RETURN_
 # of both storages is case 10 of InstallerBuildStopsWhenBuilderFails.
 add_test(NAME ImageBuildPrunesOldBuilds
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/image-build-prune-check.sh ${PROJECT_SOURCE_DIR})
+
+# image/build.sh removes its own unfinished build containers when it
+# ends, fails or is stopped, never anybody else's, and warns below
+# 25 GB free (0.2.41: 136 leftovers kept 50 GB of old images alive).
+add_test(NAME ImageBuildRemovesOnlyItsOwnLeftovers
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/image-build-leftovers-check.sh ${PROJECT_SOURCE_DIR})
 
 # The builder container gets its own AppArmor profile only where the
 # host enforces bwrap-userns-restrict, and the profile keeps bwrap's

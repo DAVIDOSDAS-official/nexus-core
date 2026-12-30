@@ -956,6 +956,27 @@ COPY image/wallpaper/nexus-wallpaper.desktop \
 # own settings win. Harmless where Spectacle is not installed (minimal).
 COPY image/spectacle/spectaclerc /etc/xdg/spectaclerc
 
+# KDE's yearly request for a donation is off until somebody turns it on
+# (0.2.40): people took it for Nexus asking for money. kded6 reads
+# kded5rc, not kded6rc; the day KDE changes that, this stops the build
+# instead of the notification quietly coming back.
+COPY image/background-services/kded5rc /etc/xdg/kded5rc
+RUN if [ -x /usr/bin/kded6 ] && ! tr -d '\0' < /usr/bin/kded6 | grep -aqF kded5rc; then \
+        echo "kded6 no longer reads kded5rc: move image/background-services/kded5rc to its new name." >&2; exit 1; \
+    fi
+
+# Power & Battery always in the panel on a computer with a battery
+# (0.2.43). Only in panels made from now on: an account that has one
+# keeps it. The script says how, and stops the build if Plasma's own
+# default panel no longer looks as it expects.
+COPY image/plasma/battery-in-panel.sh /usr/libexec/nexus/battery-in-panel
+RUN panel=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js; \
+    if rpm -q plasma-desktop > /dev/null 2>&1; then \
+        bash /usr/libexec/nexus/battery-in-panel "${panel}"; \
+    else \
+        echo "No Plasma in this edition; no panel to change."; \
+    fi
+
 # Firefox and other GTK apps with their own title bar: minimize,
 # maximize and close, not GNOME's close button alone (0.2.25, the Acer).
 # kde-gtk-config (in the KDE list) follows the person's Plasma settings
