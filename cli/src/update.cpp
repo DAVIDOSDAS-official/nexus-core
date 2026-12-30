@@ -21,6 +21,88 @@ std::string rpmOstreeStatus() {
     return runProgram({"rpm-ostree", "status"}, nexus::system::ProgramOptions()).text;
 }
 
+// How many image layers are stored on this machine, finished images and
+// broken-off downloads alike; -1 when ostree does not say.
+int storedLayers() {
+    const auto refs = runProgram({"ostree", "--repo=/ostree/repo", "refs", "--list",
+                                  "ostree/container/blob"},
+                                 nexus::system::ProgramOptions());
+    if (!refs.ok) return -1;
+    return static_cast<int>(std::count_if(refs.lines.begin(), refs.lines.end(),
+        [](const std::string& line) { return !line.empty(); }));
+}
+
+// A tool's own error, indented under Nexus's sentence about it. Part of
+// it is the registry's answer, so it is made safe to print.
+void showOriginalError(const std::string& errors) {
+    std::istringstream lines(errors);
+    std::string line;
+    while (std::getline(lines, line)) {
+        if (!line.empty()) std::cout << "    " << nexus::system::printable(line) << "\n";
+    }
+}
+
+struct UpgradeRun {
+    int exitCode = 0;
+    int tries = 1;
+    // Set when the last error was a temporary download error: what it
+    // said, and how many layers this run added to what is stored.
+    std::string downloadError;
+    int layersKept = 0;
+    bool stoppedWaiting = false;   // Ctrl-C between two tries
+};
+
+// `rpm-ostree upgrade`, tried again when the registry fails for a moment
+// (0.2.42; the Asus, 30 December: "blob unknown" at layer 52 of 132, for
+// a blob that was there minutes later). Its progress is on stdout and
+// goes straight to the person; only its errors are held back until it
+// ends, to be judged.
+UpgradeRun runUpgrade(const std::string& server) {
+    UpgradeRun run;
+    const int layersBefore = storedLayers();
+    auto options = nexus::system::handedOver(true);
+    options.errors = nexus::system::ProgramOptions::Errors::Separate;
+    for (;; ++run.tries) {
+        std::cout << std::flush;
+        const auto result = runProgram({"rpm-ostree", "upgrade"}, options);
+        run.exitCode = result.exitCode;
+        const bool temporary = result.ran && result.exitCode != 0 &&
+                               nexus::system::temporaryDownloadError(result.errors);
+        if (!temporary) {
+            // As it was: the tool's own words, on the error output.
+            std::cerr << result.errors << std::flush;
+            run.downloadError.clear();
+            return run;
+        }
+        run.downloadError = result.errors;
+        if (run.tries >= nexus::system::downloadTries) break;
+
+        const int next = run.tries + 1;
+        const int wait = nexus::system::secondsBeforeTry(next);
+        std::cout << "\n" << server << " didn't answer, trying again in " << wait
+                  << " seconds, " << next << " of " << nexus::system::downloadTries
+                  << ".\nThe original error:\n";
+        showOriginalError(result.errors);
+        std::cout << "\n" << std::flush;
+        // The sleep program, not a sleep in here: Ctrl-C then ends the
+        // waiting and not nexus, which still has its record to finish.
+        if (runProgram({"sleep", std::to_string(wait)},
+                       nexus::system::handedOver(true)).exitCode != 0) {
+            run.stoppedWaiting = true;
+            break;
+        }
+    }
+    // Counted, not assumed. ostree stores each layer as it is finished
+    // and the next try skips those (tried with a registry that lost one
+    // blob of 65: 23 kept, 42 fetched next). They go again when another
+    // system change completes first.
+    const int layersAfter = storedLayers();
+    if (layersBefore >= 0 && layersAfter > layersBefore) {
+        run.layersKept = layersAfter - layersBefore;
+    }
+    return run;
+}
+
 // What this machine knows about the build it runs, for holding an
 // offered update against (0.1.95, round-4 audit M5). Nothing here is
 // asked of the registry. BUILD_ID is read from /usr/lib/os-release,
@@ -532,6 +614,8 @@ int commandUpdate(
     // did not confirm still waits for a restart.
     std::string systemNote;
     bool leftStaged = false;
+    UpgradeRun upgrade;
+    const std::string server = nexus::system::downloadServerName(system.origin);
 
     if (image && system.available) {
         std::cout << "\nSystem: handing over to rpm-ostree.\n";
@@ -543,8 +627,8 @@ int commandUpdate(
         std::cout << "Downloading the new version; this can take a while on "
                      "a slow\nconnection. Its progress is below.\n\n"
                   << std::flush;
-        const int status = runProgram({"rpm-ostree", "upgrade"},
-                                      nexus::system::handedOver(true)).exitCode;
+        upgrade = runUpgrade(server);
+        const int status = upgrade.exitCode;
         std::cout << "\n";
         ok = ok && status == 0;
 
@@ -700,6 +784,9 @@ int commandUpdate(
     // The record says what really happened (0.1.95).
     if (!systemNote.empty()) {
         record.outcome += ": " + systemNote;
+    } else if (!upgrade.downloadError.empty()) {
+        record.outcome += ": the system download broke off (tries: " +
+                          std::to_string(upgrade.tries) + ")";
     }
     record.succeeded = ok;
     record.exitCode = ok ? 0 : 1;
@@ -714,6 +801,27 @@ int commandUpdate(
                               : "The running system is unchanged, and nothing "
                                 "waits for a restart that was not\nthere before.\n")
                       << "This is in the history (nexus history).\n";
+            return 1;
+        }
+        if (!upgrade.downloadError.empty()) {
+            if (upgrade.stoppedWaiting) {
+                std::cout << "\nStopped before trying again. " << server
+                          << " didn't answer properly.\n";
+            } else {
+                std::cout << "\n" << server << " didn't answer properly, "
+                          << upgrade.tries << " times in a row.\n";
+            }
+            std::cout << "The system update was not installed: nothing in the "
+                         "system itself changed.\nThis is usually temporary. Try "
+                         "again later with:\n    sudo nexus update --apply\n";
+            if (upgrade.layersKept > 0) {
+                std::cout << "What was already downloaded is kept ("
+                          << upgrade.layersKept << (upgrade.layersKept == 1
+                                                        ? " part" : " parts")
+                          << "), so the next try has less to fetch.\n";
+            }
+            std::cout << "The original error:\n";
+            showOriginalError(upgrade.downloadError);
             return 1;
         }
         std::cout << "\nSomething did not complete; the messages above are "

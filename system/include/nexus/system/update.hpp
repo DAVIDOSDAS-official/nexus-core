@@ -169,6 +169,28 @@ StagedResult judgeStaged(const std::string& confirmed,
                          const SystemUpdate& after);
 
 // ---------------------------------------------------------------------
+// A download that broke off (0.2.42). On the Asus `nexus update --apply`
+// stopped at layer 52 of 132 with "failed to invoke method GetBlob:
+// fetching blob: blob unknown", and the registry had that blob minutes
+// later. Such an error is tried again; nothing else is.
+//
+// True only when rpm-ostree's error output says that fetching the image
+// from the registry failed in a way that passes by itself. Whatever
+// mentions a signature, the policy, a certificate, a refused login, a
+// checksum, disk space or being cancelled is never temporary, also when
+// a network error stands beside it; nor is anything not recognised.
+bool temporaryDownloadError(const std::string& errors);
+
+// How often the download is tried in all, and the seconds waited before
+// try number `next` (2 or 3): longer each time.
+inline constexpr int downloadTries = 3;
+int secondsBeforeTry(int next);
+
+// Who serves this image, for a sentence: "GitHub" for ghcr.io, else
+// "The download server".
+std::string downloadServerName(const std::string& imageReference);
+
+// ---------------------------------------------------------------------
 // Is this machine's update signature-checked? One answer, for `nexus`,
 // `nexus doctor`, `nexus security`, `nexus specs` and `nexus history`
 // (0.1.95, round-4 audit L1: they decided it in three different ways --
