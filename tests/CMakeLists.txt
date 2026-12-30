@@ -183,6 +183,12 @@ set_tests_properties(InstallerBuildStopsWhenBuilderFails PROPERTIES SKIP_RETURN_
 add_test(NAME ImageBuildPrunesOldBuilds
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/image-build-prune-check.sh ${PROJECT_SOURCE_DIR})
 
+# image/build.sh removes its own unfinished build containers when it
+# ends, fails or is stopped, never anybody else's, and warns below
+# 25 GB free (0.2.41: 136 leftovers kept 50 GB of old images alive).
+add_test(NAME ImageBuildRemovesOnlyItsOwnLeftovers
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/image-build-leftovers-check.sh ${PROJECT_SOURCE_DIR})
+
 # The builder container gets its own AppArmor profile only where the
 # host enforces bwrap-userns-restrict, and the profile keeps bwrap's
 # children in it (0.2.31, "mount: /run/osbuild/tree/dev: permission
