@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 17 December 2026. Paste this at the start of a new session; it is
+Updated 30 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.36** (patches 1–173). **938 automated tests**: 933 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (17 Dec, on Pop!_OS, branch doctor-local-origin, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.37** (patches 1–174). **938 automated tests**: 933 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch kde-upower, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,30 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 174 (0.2.37, branch kde-upower): the KDE edition gets `upower`, the service KDE reads the battery through.** By Claude, 30 Dec. Committed locally, not pushed.
+- **Found** while planning Showcase. The local KDE image (0.2.34) has
+  `powerdevil` and no `upower`; KDE's Solid library asks
+  org.freedesktop.UPower for the battery. So a KDE laptop probably shows
+  no battery level and gets no low-battery action. That is read from the
+  packages; nobody has looked at a laptop yet. The minimal edition has
+  had `upower` since 27 September.
+- **Fix.** `kde.profile` requires `battery-status` (the capability the
+  minimal edition already uses), and the generated KDE list has `upower`.
+  Two packages, `upower` and `upower-libs`, 502 KiB installed.
+- **Tests.** `EverydayTools` checks the profile, the alias and the
+  generated list; its self-test plants three more removals (28 in all).
+- **Verified.** `nexus image base,kde --with-available` in a throwaway
+  container gives the committed list line for line. `upower` 1.91.6
+  installs into a container of the KDE image, brings only `upower-libs`,
+  and its service is enabled. ctest 938: 933 passed, 5 skipped (the same
+  five), 0 failed; shell-quoting check 0.
+- **Not run.** A real image build. The service itself: Blocked by
+  environment (no system bus in the container).
+- **Test needed** on a KDE laptop. Before the update, look whether the
+  panel shows a battery level. After it, `upower -d` should list the
+  battery, and the panel should show the level and notice the charger
+  being unplugged.
 
 **Patch 173 (0.2.36, branch doctor-local-origin): the build scripts remove old nameless images after each build.** By Claude, 17 Dec. Committed locally, not pushed.
 - **Found (David, 17 Dec).** Old local builds had filled the disk,

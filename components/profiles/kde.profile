@@ -41,7 +41,11 @@ Requires: desktop-session,
  font-metric-mono,
  font-metric-calibri,
  font-serif,
+ battery-status,
  gtk-app-settings
+# battery-status (0.2.37, 30 Dec 2026): KDE reads the battery through
+# the UPower service, and the image had powerdevil without upower. The
+# minimal edition has required it since 27 September.
 # gtk-app-settings (0.2.25, the Acer): Firefox and other GTK apps
 # showed only a close button. Without KDE's GTK settings module they
 # fall back to GNOME's layout (appmenu:close); kde-gtk-config hands

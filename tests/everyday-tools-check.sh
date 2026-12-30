@@ -26,7 +26,8 @@
 #     (0.2.21), and refused if they come back;
 #   - GTK apps get minimize, maximize and close (0.2.25, the Acer:
 #     Firefox had only close): kde-gtk-config in the KDE edition, and
-#     the button layout default copied, compiled and read back.
+#     the button layout default copied, compiled and read back;
+#   - KDE can read the battery (0.2.37): upower in the KDE edition.
 #
 # --self-test takes each of those out of a copy of the tree and
 # requires this check to notice.
@@ -128,6 +129,16 @@ check() {
     printf '%s\n' "${text}" | grep -E '^RUN .*--query-service=kdeconnect.*exit 1' > /dev/null ||
         { echo "MISSING: the build does not refuse an image with KDE Connect's ports open"; problems=$((problems + 1)); }
 
+    # 0.2.37: powerdevil was in the image without upower, the service
+    # KDE reads the battery through.
+    sed -n '/^Requires:/,/^[A-Z#]/p' "${kde}" | grep -qE '(^|[ ,])battery-status,?$' ||
+        { echo "MISSING: the KDE profile does not require battery-status"; problems=$((problems + 1)); }
+    grep -A1 -x 'Capability: battery-status' "${root}/components/aliases/rpm.aliases" |
+        grep -q '^Resolves-To: upower' ||
+        { echo "MISSING: on Fedora battery-status does not resolve to upower"; problems=$((problems + 1)); }
+    grep -qE '^upower[[:space:]]+# battery-status$' "${root}/image/generated/kde.rpm.list" ||
+        { echo "MISSING: the generated KDE list has no upower"; problems=$((problems + 1)); }
+
     # 0.2.25, the Acer: Firefox showed only a close button.
     sed -n '/^Requires:/,/^[A-Z#]/p' "${kde}" | grep -qE '(^|[ ,])gtk-app-settings,?$' ||
         { echo "MISSING: the KDE profile does not require gtk-app-settings"; problems=$((problems + 1)); }
@@ -192,18 +203,21 @@ codecs not offered on KDE|image/Containerfile|s/\*)       offered="base codecs /
 codecs not copied|image/Containerfile|/components\/profiles\/codecs.profile/d|codecs.profile is not copied
 no GTK settings|components/profiles/kde.profile|s/^ gtk-app-settings$//|does not require gtk-app-settings
 no kde-gtk-config|image/generated/kde.rpm.list|/^kde-gtk-config /d|no kde-gtk-config
+no battery|components/profiles/kde.profile|s/^ battery-status,$//|does not require battery-status
+no upower|image/generated/kde.rpm.list|/^upower /d|no upower
+battery resolves elsewhere|components/aliases/rpm.aliases|s/^Resolves-To: upower$/Resolves-To: acpi/|does not resolve to upower
 close only|image/gtk/90_nexus-window-buttons.gschema.override|s/:minimize,maximize,close/appmenu:close/|lacks minimize and maximize
 layout not copied|image/Containerfile|/^COPY image\/gtk\/90_nexus-window-buttons/d|is not copied
 layout not read back|image/Containerfile|s/exit 1; }; \\$/true; }; \\/|does not read the GTK button layout back
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 25 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 28 planted removals were caught."
     exit "${failures}"
 fi
 
 ROOT="${1:-}"
 [ -d "${ROOT}" ] || { echo "Use: $0 <source tree>" >&2; exit 2; }
 if check "${ROOT}"; then
-    echo "rsync, parted, the prompt, Spectacle's defaults and the disk manager are in; the KDE edition's beginner set too, KDE Connect closed; GTK apps get minimize and maximize."
+    echo "rsync, parted, the prompt, Spectacle's defaults and the disk manager are in; the KDE edition's beginner set too, KDE Connect closed; GTK apps get minimize and maximize; KDE can read the battery."
     exit 0
 fi
 exit 1
