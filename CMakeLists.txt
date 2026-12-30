@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.20)
 # the image reads it from the binary (image/identity.sh), and
 # publish.sh reads it from the image. Change it here, commit, build.
 project(NexusCore
-    VERSION 0.2.37
+    VERSION 0.2.38
     DESCRIPTION "A modular Linux operating system platform"
     LANGUAGES CXX
 )
@@ -93,6 +93,14 @@ option(NEXUS_BUILD_SHOP "Build Nexus Shop (needs Qt 6)" OFF)
 
 if(NEXUS_BUILD_SHOP)
     add_subdirectory(gui/shop)
+endif()
+
+# The live wallpaper engine (0.2.38): Qt 6 and its shader compiler. The
+# image builds it; a plain checkout does not unless asked.
+option(NEXUS_BUILD_SCENE "Build the live wallpaper engine (needs Qt 6)" OFF)
+
+if(NEXUS_BUILD_SCENE)
+    add_subdirectory(gui/scene)
 endif()
 
 # Tests need GoogleTest, which a deployment image has no reason to

@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [ { "Name": "DAVIDOSDAS" } ],
+        "Description": "A moving scene from a theme folder",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "org.nexus.scene",
+        "License": "GPL-3.0-only",
+        "Name": "Nexus Live Scene"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

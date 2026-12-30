@@ -1,7 +1,12 @@
 # Showcase: the plan
 
-Status: **plan, 30 December 2026, matched to the final design.** Only
-`upower` is built, as its own fix on the branch `kde-upower`.
+Status: **plan, 30 December 2026, matched to the final design.** Built so
+far: `upower` (branch `kde-upower`) and the live wallpaper (branch
+`live-wallpaper`, 0.2.38). Neither has run on a Nexus laptop yet.
+
+Showcase will be the main one of **six themes**. The wallpaper is
+therefore an engine that reads a theme folder; Showcase is the first
+folder.
 
 Showcase is a look for the KDE edition, from the disk unlock screen to
 the terminal. It is not a new edition and not a new ISO. Its files come
@@ -27,8 +32,9 @@ part is proven to look right.
   9 December, Fedora 45), Fedora 45's own package lists, or a KDE
   session without a screen run in a throwaway container from that image.
 - **Unchecked** means it is expected to work and nobody has seen it work.
-- Nothing has been tried in the VM or on a laptop yet. No speed, CPU,
-  GPU or power figure has been measured. The limits below are targets.
+- Nothing has been tried in the VM or on a Nexus laptop yet. The only
+  measured figures are the wallpaper's, in a test window on Pop!_OS (see
+  "Measuring the wallpaper"). The limits are targets.
 
 What the image has now: Plasma and KWin 6.8.4, Qt 6.11.2, SDDM 0.21.0,
 Plymouth 26.134.222, Konsole 26.08.3, kernel 7.3.8. Fedora's updates
@@ -48,22 +54,21 @@ already offer Qt 6.12.1, so the next image build will have newer parts.
 **What decision 1 costs.** While the fog moves, the graphics chip redraws
 the whole screen many times a second, also when nobody touches the
 computer. So "near-zero when idle" holds only while the fog is paused or
-on Still. How much Full and Balanced cost is the first thing to measure,
-before anything else is built.
+on Still. The first figures are under "Measuring the wallpaper".
 
 ## Verdicts at a glance
 
 | Part of the design | Verdict | The difference |
 |---|---|---|
-| Live wallpaper: fog, rain, beam, sparks, lights, blinking eye | Exactly | The same shader; its cost is not measured |
+| Live wallpaper: fog, rain, beam, sparks, lights, blinking eye | Exactly | The same shader; Balanced and Full cost more than we wanted |
 | The picture leaning and the eye looking towards the mouse | Nearly | Only while the mouse is over bare desktop |
 | Dock | Nearly | Drawn for ten fixed apps; other open apps need a place |
 | Spark flying from the dock to a window | Not | Left out |
 | Top piece with workspaces, clock and battery | Nearly | Needs a place for network, sound and notifications |
-| Window frames | Nearly | Not on apps that draw their own title bar |
+| Window frames | Nearly | Not on apps that draw their own title bar; Firefox can be told not to |
 | App ring around the eye | Nearly | Only installed apps; needs search and "all apps" |
 | Gauges: CPU, GPU, Memory | Exactly | They sit under windows, not above |
-| Gauge: FPS | Not | KDE does not know a game's frame rate |
+| Gauge: FPS | Nearly | Only for games started from our Games window; otherwise battery |
 | Music: title, artist, play and pause | Exactly | |
 | Music: moving bars | Nearly | One real level, or one more package |
 | Mixer: Game, Voice, Music | Nearly | Real sliders per app; the three groups are our guess |
@@ -134,23 +139,27 @@ these needs a test.
 
 | Situation | How it is noticed | State |
 |---|---|---|
-| On battery | KDE's battery module (`pluggedIn`), which needs `upower` | Module checked; behaviour unchecked |
-| Full-screen or maximised window on that screen | KDE's window list (`IsFullScreen`, `IsMaximized`, `filterByScreen`) | Names checked; behaviour unchecked |
-| Reduced motion | KDE's animation speed set to instant (`AnimationDurationFactor=0`) | Setting checked; behaviour unchecked |
-| Screen locked or off | The lock screen gets a still picture | Setting checked; behaviour unchecked |
+| On battery | `upower`, asked directly (0.2.38; not through KDE's private battery module) | Passed with a stand-in `upower`; a real battery: test needed |
+| Full-screen or maximised window on that screen and desktop | KDE's window list | Passed on one screen; two screens unchecked |
+| Reduced motion | KDE's animation speed set to instant | Passed |
+| Screen locked | The screen locker's own message | Passed with a stand-in locker; the real one unchecked |
+
+"Passed" is a KDE session without a screen, in a container of the KDE
+image (Plasma 6.8.4, Qt 6.11.2), by counting the pictures drawn.
 
 If the wallpaper cannot find out one of these, it stays still. The same
 rules cover every other moving part: the turning rings on the dock, the
 glow on the frames, the gauges and the music level. One small thing that
 turns all day keeps the graphics chip awake as well.
 
-| Level | What moves | In the prototype |
+| Level | What moves | How it is drawn (0.2.38) |
 |---|---|---|
-| Full | Everything | Drawn at 80% of the width and height, up to about 60 times a second |
-| Balanced | Everything, softer | Drawn at 55%, up to about 30 times a second |
+| Full | Everything | 80% of the width and height, at most 2560 points wide, about 60 times a second |
+| Balanced | Everything, softer | 55%, at most 1440 points wide, 20 times a second |
 | Still | Nothing | One picture, drawn again only when something changes |
 
-Which level Showcase starts with is decided from the measurement.
+The prototype drew Balanced 30 times a second. The wallpaper starts on
+Balanced for now; the measurement on Nexus decides whether that stays.
 
 ---
 
@@ -159,36 +168,85 @@ Which level Showcase starts with is decided from the measurement.
 ### 1. Live wallpaper
 
 - **Verdict: exactly**, except how it follows the mouse (**nearly**).
-- **How:** a Plasma wallpaper plugin of our own in
-  `/usr/share/plasma/wallpapers`. It draws the design's picture and its
-  depth picture through the design's own shader: fog, rain, the turning
-  beam, sparks, passing lights, the breathing glow and the blinking eye.
-- **Checked:** the design's shader was moved to Qt's format and drew both
-  the normal scene and the game mode scene in a container of the KDE
-  image. They look like the design. Two things had to change: the depth
-  picture cannot be called `z` (Qt uses that name), and it must be a PNG,
-  because the image's Qt cannot read WebP. No speed was measured.
-- **Unchecked:** the same inside a real Plasma wallpaper plugin, and the
-  cost on Iris Xe.
+- **Built (0.2.38):** the engine is `gui/scene/`, a small Qt library, and
+  a Plasma wallpaper called "Nexus live scene" that uses it. It is one
+  more choice in KDE's wallpaper settings and does nothing until picked.
+  It draws a theme's picture and depth picture through the design's own
+  shader: fog, rain, the turning beam, sparks, passing lights, the
+  breathing glow and the blinking eye.
+- **Left for later steps:** game mode, and the closer view on each
+  workspace.
+- **Checked:** it draws in a real Plasma session in a container. The depth
+  picture is a PNG, because the image's Qt cannot read WebP.
+- **Unchecked:** the full image build (its install step was tried), two
+  screens, and a Nexus laptop.
 - **The mouse:** in the prototype the scene leans and the eye looks
   towards the mouse. On Wayland a wallpaper is told where the mouse is
   only while it is over the bare desktop. Over a window, the slow drift
   goes on and the eye stops following. That the desktop passes the mouse
   on to a wallpaper at all is unchecked.
-- **Needs:** the plugin; `desktop.jpg` and its depth picture (430 KB
-  together), copied into the repository when this step is built;
-  `upower`.
+- **Needs:** the engine; the theme's two pictures (435 KB together, in
+  `image/themes/showcase/`); `upower`.
 - **Could break:**
   - Too much GPU use, most of all on 4K or two screens.
   - The compiled shader must be rebuilt if Qt changes its format.
   - The pictures are 1920 by 1080, so a 4K screen looks soft.
   - On a 16:10 screen the picture is cropped, and the eye, the app ring
     and the glow must all use the same crop.
-  - The battery module is one of KDE's private ones and may change in any
-    Plasma release.
-  - A plugin that fails leaves an empty background, so it falls back to
-    the plain picture.
+  - A plugin that cannot load leaves an empty background. Without a
+    graphics chip, or if the shader fails, the plain picture shows.
   - `apply-wallpaper` at login must leave Showcase's wallpaper alone.
+
+#### The theme folder
+
+One folder for each theme in `/usr/share/nexus/themes/`. The file
+`default` beside them holds the name of the theme used when another one is
+broken; that is the only place that says "showcase". The engine never
+names a theme, and a test checks that.
+
+**A theme is data only:** `theme.json` and two pictures. No shader, script
+or QML is ever read from the folder. `theme.json` for Showcase:
+
+```json
+{
+  "format": 1,
+  "name": "Showcase",
+  "scene": "scene.jpg",
+  "depth": "depth.png",
+  "eye": { "x": 0.5983, "y": 0.4296, "radius": 0.0885 },
+  "colours": {
+    "glow": "#ff540d", "beam": "#ff8033", "sparks": "#ff6b1a",
+    "fog": "#787d81", "fog-near-eye": "#f2752e", "rain": "#8c99a3",
+    "drones": ["#ff4714", "#ebe6d1"]
+  },
+  "amounts": {
+    "fog": 1, "rain": 1, "drones": 6, "sparks": 12,
+    "beam": 1, "flicker": 1, "ripple": 1
+  }
+}
+```
+
+| Field | Allowed |
+|---|---|
+| Folder name | a-z, 0-9 and `-`, up to 32 characters |
+| `format` | 1 |
+| `name` | Letters, digits, spaces and `-`, up to 40 |
+| `scene`, `depth` | A plain `.jpg` or `.png` name in the same folder, up to 24 MiB. No links, no other folders |
+| Scene size | 1280x720 to 7680x4320, width 1.3 to 3.6 times the height |
+| Depth size | 320x180 to 7680x4320, the same shape as the scene. Black is near, white is far |
+| `eye` | `x` and `y` from 0 to 1, from the top left; `radius` 0.02 to 0.25 of the height |
+| Every colour | `#rrggbb`; `drones` has two |
+| `fog`, `rain`, `beam`, `ripple` | 0 to 2; 0 turns it off |
+| `flicker` | 0 to 1 |
+| `drones` / `sparks` | Whole numbers, 0 to 12 / 0 to 24 |
+
+Every field must be there, and an unknown one is refused, so a typing
+mistake is noticed. A theme that breaks a rule, or whose picture is
+damaged, is not used: the default theme shows instead and the reason is in
+Plasma's log. If the default is broken too, the background is plain dark.
+
+Interface parts, colours and sounds come later as new fields, with a new
+`format` number.
 
 ### 2. Dock
 
@@ -242,7 +300,13 @@ Which level Showcase starts with is decided from the measurement.
   has the same way of repeating (`Round`), so the edges can match.
 - **The difference:**
   - **Not** on Firefox, Steam and other apps that draw their own title
-    bar. Firefox has a setting to use the system's; many others do not.
+    bar. Many have no setting for it.
+  - **Firefox: yes, if told to** (checked in a KDE session, with KDE's own
+    frame). With its setting `browser.tabs.inTitlebar` at 0, KDE draws the
+    frame and the tabs sit under it, one row lower. Showcase would have to
+    write that into each Firefox profile while it is on, remember the old
+    value, and put it back on `off`. Whether a running Firefox follows at
+    once, and Firefox from Flatpak, are unchecked.
   - A frame cannot draw over the window's contents. The design's lower
     corners do, so the bottom edge becomes 34 pixels high instead of
     about 20.
@@ -286,14 +350,24 @@ Which level Showcase starts with is decided from the measurement.
 
 ### 6. Gauges
 
-- **Verdict: CPU, GPU and Memory exactly. FPS: not.**
+- **Verdict: CPU, GPU and Memory exactly. FPS: nearly.**
 - **How:** a desktop widget reading KDE's own sensors. In the prototype
   the numbers are random; these are real.
-- **FPS:** KDE has no such sensor (checked). Only a tool inside the game
-  knows the game's frame rate. KWin can show how often the *screen* is
-  drawn, which is a different number, and showing that as the game's FPS
-  would be faking. The fourth gauge shows **battery** instead, or disk
-  space on a computer without one.
+- **FPS:** KDE has no such sensor (checked). A game started from our Games
+  window can report it, read from the source of both programs, not tried:
+  - **MangoHud** (0.8.3) can write a log file, one line for each reading
+    with the frame rate first, as often as we ask, and can be hidden while
+    it does. This is the one to use. The file grows while you play, so it
+    belongs in memory and must be cleared.
+  - **gamescope** can write `fps=...` to a pipe, but only once every 300
+    pictures: every 5 seconds at 60 FPS. That counts what gamescope draws,
+    which need not be the game's own number.
+  - Both come with the optional gaming add-on. Steam games in Flatpak need
+    their own MangoHud. A game started elsewhere has no number.
+  - KWin can show how often the *screen* is drawn. That is a different
+    number and is never shown as FPS.
+  - With no number to show, the fourth gauge shows **battery**, or disk
+    space on a computer without one.
 - **Difference:** in the design the gauges float above windows. A desktop
   widget is under them.
 - **Needs:** `ui_gauge.png`. New values every two seconds, not
@@ -347,10 +421,11 @@ Which level Showcase starts with is decided from the measurement.
 | Meta+M, Mute microphone | Free (`Meta+Volume Mute` does it) | No | Use it |
 | Meta+N, Night light | Free; KDE has the action without a key | No | Use it |
 | Meta+H, Doctor | Free | No | Use it |
+| Meta+Shift+T, next theme (our choice) | Free | No | Use it |
 | Super key alone, app ring (our choice) | KDE's launcher | **Yes** | The ring takes it; `off` gives it back |
 
 So there are three real clashes among the ten keys, and a fourth with the
-Super key. `Meta+Shift+G` and `Meta+Shift+D` were free in that session.
+Super key. `Meta+Shift+G`, `Meta+Shift+D` and `Meta+Shift+T` were free in that session.
 `Meta+1` to `Meta+9` start the apps in KDE's task bar; when our dock
 replaces it, the dock has to answer them.
 
@@ -595,7 +670,8 @@ The design does not show these, except the terminal.
 - **App logos:** the ring and dock use each app's own installed icon.
 - **Our own drawings and sounds** need an open licence written beside
   them. `image/artwork/` cannot hold them: it falls under `TRADEMARKS.md`,
-  which is not an open licence. Use a new `image/showcase/` folder.
+  which is not an open licence. They go in the theme's own folder in
+  `image/themes/`; the licence for the pictures is not chosen yet.
 - **The building is the Nexus mark.** `TRADEMARKS.md` covers the
   node-graph N "in any colour or size", so the pictures stay a trademark.
   That is the one exception to "openly licensed", and it should be said
@@ -621,7 +697,7 @@ desktop is as it was. Take a VM snapshot before steps 18 and 19.
 | Step | What gets built | Test in the VM |
 |---|---|---|
 | 1 | `upower` in the KDE image. **Built on the branch `kde-upower`; test needed** | `upower -d` answers; the image builds with nothing unexpected added |
-| 2 | **Only the live wallpaper**, with its levels and stop rules. Chosen by hand in KDE's wallpaper settings | It draws; it pauses for a maximised and a full-screen window and with animations off; battery is imitated with a stand-in service |
+| 2 | **Only the live wallpaper**, with its levels and stop rules. **Built on the branch `live-wallpaper`; test needed.** Chosen by hand in KDE's wallpaper settings | It draws; it pauses for a maximised and a full-screen window and with animations off; battery is imitated with a stand-in service |
 | | **Stop here and measure on Intel Iris Xe** (below) | Not possible in the VM |
 | 3 | Remove the leftovers of the edition | The KDE image builds, starts and looks the same; `nexus setup` does not list Showcase |
 | 4 | `nexus showcase`, `on` and `off`, for the colour scheme and the wallpaper | Without `--apply` nothing changes; `off` restores both; `on` twice still restores the first look |
@@ -662,8 +738,9 @@ down.
 | Full, with a maximised window | Pausing works; should equal the same window over the ordinary picture |
 
 - **CPU:** the share of one core used by `plasmashell` and `kwin_wayland`.
-- **GPU:** `intel_gpu_top`, from `igt-gpu-tools`, in a toolbox (unchecked
-  there).
+- **GPU:** the kernel's own count for each program.
+- Both, and power, are read by `tools/measure-scene.py`. Only power needs
+  the administrator password.
 - **Power:** the processor's own energy counter, plugged in, because the
   fog pauses on battery.
 - **Smoothness:** move a window around and count dropped frames.
@@ -679,4 +756,31 @@ Proposed limits, above the starting point:
 
 These numbers are our proposal, not a known standard. If Balanced is over
 its limit, the shader is made lighter and measured again before step 3.
+
+### Test-window result, 30 December 2026 (not a KDE result)
+
+The Acer (Swift SFG16-71, i7-1355U, Iris Xe, 3200x2000 at 120 Hz), plugged
+in, on Pop!_OS with COSMIC. The engine ran in a 960x600 window
+(`gui/scene/test/TestWindow.qml`) but drew as many points as it would for
+the full 3200x2000 screen. Three rounds of 7 seconds each, lowest to
+highest. CPU is a share of one core; GPU is the share of time the chip was
+busy drawing.
+
+| | CPU: ours | CPU: COSMIC | GPU: ours | GPU: COSMIC | Pictures a second |
+|---|---|---|---|---|---|
+| Ordinary picture | 0% | 3.3–4.1% | 0% | 0.1% | 0 |
+| Still | 0–0.1% | 3.3–3.9% | 0% | 0.1% | 0 |
+| Balanced | 7.6–8.0% | 18–22% | 15% | 5% | 20 |
+| Full | 21% | 39–42% | 48–52% | 8% | 62–63 |
+
+- **Still meets its limit.** Balanced and Full are **over** theirs, for CPU
+  and GPU.
+- The GPU ran far below its top speed (1300 MHz), so "15% busy" is less
+  work than it sounds. That is why power matters most.
+- **Power: not measured.** The counter needs the administrator password.
+- Already made lighter: before that, Balanced kept the chip busy for 34% of
+  the time at this size, now 15%.
+- The runs are shorter than the 60 seconds asked for above, and COSMIC's
+  share says nothing certain about KDE's. The real answer comes from Nexus.
+
 Step 2 is not done until the numbers are written down here.

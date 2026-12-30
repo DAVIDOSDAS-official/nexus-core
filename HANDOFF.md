@@ -3,7 +3,7 @@
 Updated 30 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.37** (patches 1–174). **938 automated tests**: 933 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch kde-upower, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.38** (patches 1–175). **958 automated tests**: 953 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch live-wallpaper, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,30 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 175 (0.2.38, branch live-wallpaper): the live wallpaper, as an engine that reads a theme folder.** By Claude, 30 Dec. Committed locally, not pushed. The branch starts from kde-upower and has showcase-plan merged in.
+- **What.** `gui/scene/` (Qt library `org.nexus.scene`, one shader, a Plasma
+  wallpaper) and `system/scene_theme` (reads and checks a theme).
+  `image/themes/showcase` is the first theme; `image/themes/default` names
+  the fallback. Themes are data only. Format: docs/SHOWCASE.md, "The theme
+  folder". It is one more choice in KDE's wallpaper settings and does
+  nothing until picked.
+- **It stays still** on battery, when the battery is unknown, when locked,
+  behind a maximised or full-screen window, and with animations off.
+- **Passed:** 18 theme tests, `SceneEngine` and its self-test, two fuzz
+  targets (830,050 and 3,331,941 runs), the hardening check on the library,
+  and 22 situations in a KDE session in a container (stand-in battery and
+  screen locker). The image's install step was tried on the local KDE image,
+  with and without Plasma.
+- **Measured in a test window on the Acer, not in KDE:** Still costs
+  nothing. Balanced and Full are over the plan's proposed limits (table in
+  docs/SHOWCASE.md). Power: not measured, needs the password.
+- **Found on the way:** a failed `RUN --mount=type=bind` made podman empty
+  the mounted folders (in a scratch copy). The image step uses COPY.
+- **Not run:** the full image build and the VM. **Needs real hardware
+  (test needed):** a Nexus laptop, a real battery, two screens, the real
+  lock screen, and the wallpaper following the mouse.
+- **Open:** a licence for the theme pictures (`image/themes/README.md`).
 
 **Patch 174 (0.2.37, branch kde-upower): the KDE edition gets `upower`, the service KDE reads the battery through.** By Claude, 30 Dec. Committed locally, not pushed.
 - **Found** while planning Showcase. The local KDE image (0.2.34) has

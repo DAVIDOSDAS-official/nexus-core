@@ -51,6 +51,7 @@ add_library(nexus_system
     src/site_copy.cpp
     src/leftovers.cpp
     src/root_fstab.cpp
+    src/scene_theme.cpp
 )
 
 target_include_directories(nexus_system
