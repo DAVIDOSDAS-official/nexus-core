@@ -40,14 +40,14 @@ Screenshots: put PNGs in docs/screenshots/ and remove this comment.
 
 | Edition | Desktop | For | Download |
 |---|---|---|---|
-| **KDE Plasma** | KDE Plasma | the full desktop with everyday apps, gaming included; 4 GB RAM or more | [Preview 4 ISO](https://archive.org/details/nexus-core-preview4) (4.0 GB) |
-| **Minimal** | LXQt | older computers, from 2 GB RAM | [Preview 4 ISO](https://archive.org/details/nexus-core-minimal-preview4) (3.3 GB) |
+| **KDE Plasma** | KDE Plasma | the full desktop with everyday apps, gaming included; 4 GB RAM or more | [Preview 5 ISO](https://archive.org/details/nexus-core-preview5) (4.2 GB) |
+| **Minimal** | LXQt | older computers, from 2 GB RAM | [Preview 5 ISO](https://archive.org/details/nexus-core-minimal-preview5) (3.4 GB) |
 
 Checksums are on the [release page](https://github.com/DAVIDOSDAS-official/nexus-core/releases/latest)
 and the website. Check the file before writing it to a USB stick:
 
 ```
-sha256sum nexus-core-kde-0.2.25.iso
+sha256sum nexus-core-kde-0.2.34.iso
 ```
 
 A checksum proves the download is intact, not who built it. The ISOs
@@ -57,7 +57,7 @@ workflow at a given commit. Check any copy, wherever you got it, with
 the GitHub CLI:
 
 ```
-gh attestation verify nexus-core-kde-0.2.25.iso --repo DAVIDOSDAS-official/nexus-core
+gh attestation verify nexus-core-kde-0.2.34.iso --repo DAVIDOSDAS-official/nexus-core
 ```
 
 Preview 3 and earlier were built on the maintainer's laptop and have
@@ -97,8 +97,7 @@ before touching anything. Dual boot with Windows is not supported.
   one, once. Each one starts through its own signed loader, so Secure
   Boot stays on. USB sticks, SD cards and other disks that can be taken
   out are not looked at unless you name one (`--disk /dev/sda`).
-- **Encrypted by default** (LUKS2; on a few disk layouts the installer
-  box can show unticked, see the [known limits](https://nexus-core-davidosdas.netlify.app/#limits)),
+- **Encrypted by default** (LUKS2),
   with signed images: an installed machine
   refuses an update that Nexus-CORE did not sign, and one that is older
   than the build it runs (an old build's signature stays good; going
@@ -214,7 +213,7 @@ mostly): much of the code and text was written with it, and the
 working notes in HANDOFF.md are kept for that. What keeps that honest
 is checking, not trust:
 
-- about 880 automated tests run on every build and every weekly image;
+- about 930 automated tests run on every build and every weekly image;
 - outside reviews of the whole source -- each finding and its fix is
   in HANDOFF.md, named as such; one ran the tests under AddressSanitizer
   and UndefinedBehaviorSanitizer and fuzzed every parser that reads
@@ -256,7 +255,7 @@ ctest --test-dir build
 
 Needs a C++20 compiler and CMake 3.20, Qt 6 for the Shop, and
 GoogleTest for the tests (`-DNEXUS_BUILD_TESTS=OFF` to skip).
-About 880 automated tests (`ctest --test-dir build`). Among them: every
+About 930 automated tests (`ctest --test-dir build`). Among them: every
 command that can change the system is run without `--apply` and must
 change nothing -- with `strace` installed that means every program it
 starts and every file it writes, anywhere; without it the test does a
