@@ -3,7 +3,7 @@
 Updated 30 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.41** (patches 1–174 and 178; 175–177 are on other local branches). **939 automated tests**: 934 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch build-container-cleanup, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.42** (patches 1–174 and 180). **942 automated tests**: 937 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch update-download-retry, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,38 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 180 (0.2.42, branch update-download-retry): `nexus update --apply` tries a broken-off download again.** By Claude, 30 Dec. Committed locally, not pushed. From main; 0.2.38 to 0.2.41 and patches 175 to 179 are on other branches.
+- **Found** on the Asus: the update stopped at layer 52 of 132 with
+  "failed to invoke method GetBlob: fetching blob: blob unknown". The
+  registry had every blob minutes later.
+- **Fix.** Such a download error is tried 3 times in all, after 30 and
+  then 120 seconds, and Nexus says so ("GitHub didn't answer, trying
+  again in 30 seconds, 2 of 3"). If all fail: nothing in the system
+  itself changed, it is usually temporary, what to run later, and the
+  original error below. The history says the download broke off.
+- **Never tried again:** anything that mentions a signature, the policy,
+  a certificate, a refused login, a checksum, disk space or being
+  cancelled, also beside a network error; and any error not recognised.
+  A failed download of an added Fedora package is not tried again either.
+- **Are downloaded layers kept? Yes.** Tried with bootc 1.17.1 in a
+  container, against a local registry that lost one blob of 65: 23 layers
+  stayed stored, a second try asked for none of them, and the last one
+  fetched the other 42. rpm-ostree's source uses the same library and
+  stores each layer the same way. Nexus still counts them on the machine
+  (`ostree refs`) and says "kept" only when there are more than before.
+  Another system change that completes first removes them.
+- **Changed on the way:** rpm-ostree's errors now appear when it ends, not
+  while it runs, because Nexus reads them. Its progress is live as before.
+- **Tests.** `UpdateRetryTest` (4), and 8 new cases in `UpdateTrust`.
+- **Verified.** ctest 942: 937 passed, 5 skipped, 0 failed;
+  `UpdateTrust` as root in a throwaway Fedora 45 container: all 24 cases
+  passed, with stand-ins for rpm-ostree and the registry; shell-quoting
+  check 0.
+- **Test needed** on the Nexus laptop, with the real rpm-ostree: start
+  `sudo nexus update --apply` when an update is waiting, and turn the
+  network off for a minute during the download. It should say it tries
+  again, carry on, and say "chunk layers already present".
 
 **Patch 178 (0.2.41, branch build-container-cleanup): image/build.sh removes its own unfinished build containers.** By Claude, 30 Dec. Committed locally, not pushed.
 - **Found (the maintainer).** 136 leftover build containers ("Storage" in

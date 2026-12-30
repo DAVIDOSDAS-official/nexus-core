@@ -812,3 +812,60 @@ TEST(UpdateNotifyTest, NeverAnnouncesTheRunningVersionAsNew) {
     nameAgainstRunning(none, "0.2.24");
     EXPECT_EQ(none.version, "");
 }
+
+// 0.2.42: the Asus's own error, word for word, and its relatives.
+TEST(UpdateRetryTest, ABrokenOffImageDownloadIsTemporary) {
+    for (const char* error : {
+             "error: Importing: Unencapsulating base: failed to invoke method GetBlob: "
+             "fetching blob: blob unknown",
+             "error: Importing: Unencapsulating base: failed to invoke method GetRawBlob: "
+             "fetching blob: blob unknown",
+             "error: Creating importer: failed to invoke method OpenImage: pinging container "
+             "registry ghcr.io: Get \"https://ghcr.io/v2/\": dial tcp: lookup ghcr.io: no such host",
+             "error: Creating importer: failed to invoke method OpenImage: received unexpected "
+             "HTTP status: 503 Service Unavailable",
+             "error: Importing: failed to invoke method GetBlob: read tcp: connection reset by peer",
+             "error: Importing: Unencapsulating base: unexpected EOF"}) {
+        EXPECT_TRUE(temporaryDownloadError(error)) << error;
+    }
+}
+
+TEST(UpdateRetryTest, ASignaturePolicyOrDiskFailureIsNeverTemporary) {
+    for (const char* error : {
+             "error: Creating importer: failed to invoke method OpenImage: A signature was "
+             "required, but no signature exists",
+             "error: failed to invoke method OpenImage: Source image rejected: Running image "
+             "docker://ghcr.io/x/y:kde is rejected by policy.",
+             "error: Importing: Unencapsulating base: No space left on device",
+             "error: Importing: min-free-space-percent '3%' would be exceeded, at least 1 GB requested",
+             "error: failed to invoke method OpenImage: tls: failed to verify certificate: x509: "
+             "certificate signed by unknown authority",
+             "error: failed to invoke method OpenImage: requested access to the resource is denied",
+             "error: Importing: failed to invoke method GetBlob: Digest did not match"}) {
+        EXPECT_FALSE(temporaryDownloadError(error)) << error;
+        // A network error beside it changes nothing.
+        EXPECT_FALSE(temporaryDownloadError(std::string(error) +
+            "\nfailed to invoke method GetBlob: fetching blob: blob unknown")) << error;
+    }
+}
+
+TEST(UpdateRetryTest, WhatIsCancelledOrNotRecognisedIsNotTemporary) {
+    for (const char* error : {
+             "",
+             "Caught SIGINT, cancelling transaction\nerror: Importing: connection reset",
+             "error: Transaction in progress: upgrade",
+             "error: Could not connect: Connection refused",
+             "error: Failed to download metadata for repo 'fedora': Connection timed out",
+             "error: Creating importer: failed to invoke method OpenImage"}) {
+        EXPECT_FALSE(temporaryDownloadError(error)) << error;
+    }
+}
+
+TEST(UpdateRetryTest, WaitsLongerEachTimeAndNamesTheServer) {
+    EXPECT_EQ(downloadTries, 3);
+    EXPECT_GT(secondsBeforeTry(2), 0);
+    EXPECT_GT(secondsBeforeTry(3), secondsBeforeTry(2));
+    EXPECT_EQ(downloadServerName("ghcr.io/davidosdas-official/nexus-core:kde"), "GitHub");
+    EXPECT_EQ(downloadServerName("localhost/nexus-os:f45-kde"), "The download server");
+    EXPECT_EQ(downloadServerName("ghcr.io.example.org/x:y"), "The download server");
+}
