@@ -49,4 +49,20 @@ bool validDigest(const std::string& digest);
 // empty when pinned to a digest or not a Nexus image.
 std::string editionOf(const ImageRef& ref);
 
+// Is this origin an image built on this machine, which has nowhere to
+// update from? True when the image's registry is `localhost`, whatever
+// the transport in front of it (ostree-unverified-registry:,
+// ostree-unverified-image:containers-storage:, docker://, ...).
+bool isLocalImageOrigin(const std::string& origin);
+
+// `nexus doctor`'s "nowhere to update from" (0.2.35, the Asus, 16 Dec):
+// decided by the booted deployment's origin, the one `nexus rebase` and
+// `nexus update` read. Doctor used to search the whole status text for
+// "localhost/", so a machine installed from a local ISO and then moved
+// to ghcr.io with rpm-ostree rebase was still called local: its older
+// deployment, kept for rollback, names the local image.
+// statusText is used only when the booted origin could not be read
+// (bootedOrigin empty), as before.
+bool followsLocalImage(const std::string& bootedOrigin, const std::string& statusText);
+
 }  // namespace nexus::system

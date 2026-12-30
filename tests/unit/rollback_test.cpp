@@ -92,3 +92,39 @@ TEST(RollbackTest, UnverifiedNexusOriginsMoveToSigned) {
     ASSERT_TRUE(other.has_value());
     EXPECT_EQ(transportFor(*other), "ostree-unverified-registry:");
 }
+
+// 0.2.35, the Asus (16 Dec): installed from the local 0.2.32 test ISO,
+// then moved with `rpm-ostree rebase` to the signed ghcr.io image. The
+// booted deployment follows ghcr.io; the rollback entry still names the
+// local image. Doctor said "nowhere to update from" -- it must not.
+TEST(RollbackTest, InstalledLocalNowFollowsGhcrIsNotLocal) {
+    const std::string booted =
+        "ostree-image-signed:docker://ghcr.io/davidosdas-official/nexus-core:kde";
+    const std::string status =
+        "State: idle\n"
+        "Deployments:\n"
+        "\xe2\x97\x8f " + booted + "\n"
+        "                   Digest: sha256:" + A + "\n"
+        "                  Version: 45.20261216.0 (2026-12-16T05:00:00Z)\n"
+        "\n"
+        "  ostree-unverified-image:containers-storage:localhost/nexus-os:f45-kde\n"
+        "                   Digest: sha256:" + B + "\n"
+        "                  Version: 45.20261207.0 (2026-12-07T10:00:00Z)\n";
+    EXPECT_FALSE(followsLocalImage(booted, status));
+}
+
+TEST(RollbackTest, BootedLocalImageIsLocal) {
+    const std::string status = "\xe2\x97\x8f ostree-unverified-registry:localhost/nexus-os:f45-kde\n";
+    EXPECT_TRUE(followsLocalImage("ostree-unverified-registry:localhost/nexus-os:f45-kde", status));
+    EXPECT_TRUE(isLocalImageOrigin("ostree-unverified-image:containers-storage:localhost/nexus-os:f45-kde"));
+    EXPECT_TRUE(isLocalImageOrigin("ostree-unverified-registry:docker://localhost:5000/x:kde"));
+    EXPECT_FALSE(isLocalImageOrigin("ostree-image-signed:docker://ghcr.io/davidosdas-official/nexus-core:kde"));
+    // "localhost" elsewhere in the name is not the registry.
+    EXPECT_FALSE(isLocalImageOrigin("ostree-image-signed:docker://ghcr.io/someone/localhost/x:kde"));
+}
+
+// Without a readable booted entry, the old whole-text check stands.
+TEST(RollbackTest, LocalImageFallsBackToStatusText) {
+    EXPECT_TRUE(followsLocalImage("", "image: localhost/nexus-os:f45-kde\n"));
+    EXPECT_FALSE(followsLocalImage("", "image: ghcr.io/davidosdas-official/nexus-core:kde\n"));
+}

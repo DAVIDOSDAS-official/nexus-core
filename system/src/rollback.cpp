@@ -96,4 +96,34 @@ std::string editionOf(const ImageRef& ref) {
     return "";
 }
 
+bool isLocalImageOrigin(const std::string& origin) {
+    std::string ref = origin;
+    const auto scheme = ref.rfind("://");
+    if (scheme != std::string::npos) {
+        ref = ref.substr(scheme + 3);
+    } else {
+        // rpm-ostree's short forms, which can stack:
+        // ostree-unverified-image:containers-storage:localhost/...
+        static const char* const prefixes[] = {
+            "ostree-image-signed:", "ostree-unverified-registry:",
+            "ostree-unverified-image:", "containers-storage:", "registry:"};
+        for (bool stripped = true; stripped;) {
+            stripped = false;
+            for (const char* p : prefixes) {
+                const std::string prefix = p;
+                if (ref.rfind(prefix, 0) == 0) {
+                    ref = ref.substr(prefix.size());
+                    stripped = true;
+                }
+            }
+        }
+    }
+    return ref.rfind("localhost/", 0) == 0 || ref.rfind("localhost:", 0) == 0;
+}
+
+bool followsLocalImage(const std::string& bootedOrigin, const std::string& statusText) {
+    if (!bootedOrigin.empty()) return isLocalImageOrigin(bootedOrigin);
+    return statusText.find("localhost/") != std::string::npos;
+}
+
 }  // namespace nexus::system

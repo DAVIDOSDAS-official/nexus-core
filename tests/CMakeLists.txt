@@ -176,6 +176,13 @@ add_test(NAME InstallerBuildStopsWhenBuilderFails
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-exit-check.sh ${PROJECT_SOURCE_DIR})
 set_tests_properties(InstallerBuildStopsWhenBuilderFails PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
+# image/build.sh prunes old nameless builds after a build that
+# finished, and keeps the cache after one that failed (0.2.36, about
+# 40 GB of old builds filled the disk, 17 Dec). The ISO build's pruning
+# of both storages is case 10 of InstallerBuildStopsWhenBuilderFails.
+add_test(NAME ImageBuildPrunesOldBuilds
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/image-build-prune-check.sh ${PROJECT_SOURCE_DIR})
+
 # The builder container gets its own AppArmor profile only where the
 # host enforces bwrap-userns-restrict, and the profile keeps bwrap's
 # children in it (0.2.31, "mount: /run/osbuild/tree/dev: permission
