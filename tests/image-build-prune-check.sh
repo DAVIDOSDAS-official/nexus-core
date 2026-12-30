@@ -39,6 +39,7 @@ case "$1" in
         [ "${stage}" = "${STUB_FAIL_STAGE:-}" ] && exit 1
         exit 0 ;;
     tag) echo "tag" >> "${log}"; exit 0 ;;
+    info) exit 0 ;;
     image) echo "image $2 ${*:3}" >> "${log}"; exit 0 ;;
     *) echo "other $1" >> "${log}"; exit 0 ;;
 esac
