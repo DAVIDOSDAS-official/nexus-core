@@ -28,6 +28,8 @@ struct SceneColour {
 
 struct SceneTheme {
     std::string name;    // for people; plain text
+    std::string author;  // who made the pictures
+    std::string licence; // such as CC-BY-SA-4.0
     std::string scene;   // file names inside the folder
     std::string depth;
 
@@ -98,6 +100,8 @@ LoadedSceneTheme loadSceneThemeOrDefault(const std::filesystem::path& root,
 struct SceneThemeEntry {
     std::string id;
     std::string name;
+    std::string author;
+    std::string licence;
 };
 
 // Every theme in root that passes all checks, by name.

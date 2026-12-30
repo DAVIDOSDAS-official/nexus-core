@@ -300,7 +300,8 @@ For anything security-related, see [SECURITY.md](SECURITY.md).
 ## Licence
 
 The code is under the GNU General Public License, version 3. See
-`LICENSE`.
+`LICENSE`. The pictures of the Showcase theme are CC BY-SA 4.0, by
+DAVIDOSDAS (`image/themes/showcase/LICENSE.txt`).
 
 The name Nexus-CORE and the node-graph N logo are trademarks and are
 not covered by the GPL: a changed version has to be renamed. See

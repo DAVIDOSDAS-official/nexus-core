@@ -1,6 +1,8 @@
 {
   "format": 1,
   "name": "Showcase",
+  "author": "DAVIDOSDAS",
+  "licence": "CC-BY-SA-4.0",
   "scene": "scene.jpg",
   "depth": "depth.png",
   "eye": { "x": 0.5983, "y": 0.4296, "radius": 0.0885 },

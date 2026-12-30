@@ -28,7 +28,8 @@ class ThemeFolder : public QObject, public QQmlParserStatus {
     Q_PROPERTY(QUrl depth READ depth NOTIFY changed)
     // Checked numbers and colours, by the names the shader uses.
     Q_PROPERTY(QVariantMap values READ values NOTIFY changed)
-    // Every theme that works: a list of { id, name }.
+    // Every theme that works: a list of
+    // { id, name, author, licence }.
     Q_PROPERTY(QVariantList themes READ themes NOTIFY changed)
 
 public:

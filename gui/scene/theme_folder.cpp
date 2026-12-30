@@ -46,7 +46,10 @@ QVariantList ThemeFolder::themes() const {
     for (const auto& entry : ns::listSceneThemes(root_.toStdString())) {
         list.append(QVariantMap{
             {QStringLiteral("id"), QString::fromStdString(entry.id)},
-            {QStringLiteral("name"), QString::fromStdString(entry.name)}});
+            {QStringLiteral("name"), QString::fromStdString(entry.name)},
+            {QStringLiteral("author"), QString::fromStdString(entry.author)},
+            {QStringLiteral("licence"),
+             QString::fromStdString(entry.licence)}});
     }
     return list;
 }

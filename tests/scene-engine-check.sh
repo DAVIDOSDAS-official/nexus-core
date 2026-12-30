@@ -3,14 +3,18 @@
 # The live wallpaper engine stays an engine (0.2.38):
 #
 #   1. no theme is named anywhere in it, so a second theme needs no code;
-#   2. a theme folder holds data only: theme.json and pictures;
+#   2. a theme folder holds data only: theme.json, pictures and the
+#      text of its licence, which must be there;
 #   3. the shader comes from inside the program, never from a file name
 #      a theme could set;
-#   4. the image installs the engine, the wallpaper and the themes.
+#   4. the image installs the engine, the wallpaper and the themes;
+#   5. the wallpaper starts on Balanced, and Ultra says that it uses more
+#      power.
 #
 #     scene-engine-check.sh SOURCE_DIR
-#     scene-engine-check.sh SOURCE_DIR --self-test   breaks a copy, four
-#                                                    ways, and must notice
+#     scene-engine-check.sh SOURCE_DIR --self-test   breaks a copy in
+#                                                    several ways, and
+#                                                    must notice
 
 set -u
 source_dir="$1"
@@ -27,10 +31,12 @@ check() {
         fi
         for file in "${theme}"*; do
             case "$(basename "${file}")" in
-                theme.json|*.jpg|*.png) ;;
+                theme.json|LICENSE.txt|*.jpg|*.png) ;;
                 *) echo "FAIL: ${file} is not theme data"; bad=1 ;;
             esac
         done
+        [ -s "${theme}LICENSE.txt" ] || {
+            echo "FAIL: the theme ${id} has no licence"; bad=1; }
     done
     if [ "$(grep -rh 'fragmentShader:\|vertexShader:' "${root}/gui/scene" --include=*.qml \
             | sort -u | tr -d ' ')" != 'fragmentShader:"qrc:/org/nexus/scene/scene.frag.qsb"' ]; then
@@ -41,6 +47,12 @@ check() {
         grep -qF -- "${file}" "${root}/image/Containerfile" || {
             echo "FAIL: the image build has no ${file}"; bad=1; }
     done
+    file="${root}/gui/scene/wallpaper/contents"
+    grep -A2 'name="Level"' "${file}/config/main.xml" | grep -q '<default>1</default>' || {
+        echo "FAIL: the wallpaper does not start on Balanced"; bad=1; }
+    if ! grep -A3 'cfg_Level === 3' "${file}/ui/config.qml" | grep -q 'more power'; then
+        echo "FAIL: Ultra does not say that it uses more power"; bad=1
+    fi
     return "${bad}"
 }
 
@@ -72,5 +84,8 @@ first="$(basename "$(ls -d "${source_dir}"/image/themes/*/ | head -n 1)")"
 plant "a theme named in the engine" "echo '// ${first}' >> gui/scene/theme_folder.cpp"
 plant "a QML file in a theme" "touch image/themes/${first}/extra.qml"
 plant "a shader from a theme" "sed -i 's|\"qrc:/org/nexus/scene/scene.frag.qsb\"|folder.shader|' gui/scene/SceneView.qml"
+plant "a theme without its licence" "rm image/themes/${first}/LICENSE.txt"
+plant "a start on Ultra" "sed -i 's|<default>1</default>|<default>3</default>|' gui/scene/wallpaper/contents/config/main.xml"
+plant "Ultra without its warning" "sed -i 's/more power/more/' gui/scene/wallpaper/contents/ui/config.qml"
 plant "the image leaves the engine out" "sed -i '/NEXUS_BUILD_SCENE=ON/d' image/Containerfile"
 exit "${missed}"

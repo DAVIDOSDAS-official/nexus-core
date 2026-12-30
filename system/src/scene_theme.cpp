@@ -110,17 +110,21 @@ public:
         return text;
     }
 
-    std::string label(const JsonValue& value, const std::string& what) {
+    // Short plain text for people. With dots for a licence or an author:
+    // "CC-BY-SA-4.0".
+    std::string label(const JsonValue& value, const std::string& what,
+                      bool dots = false) {
         const bool good =
             value.isString() && !value.text.empty() &&
             value.text.size() <= 40 &&
-            std::all_of(value.text.begin(), value.text.end(), [](char c) {
-                return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            std::all_of(value.text.begin(), value.text.end(), [dots](char c) {
+                return (dots && c == '.') ||
+                       (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
                        (c >= '0' && c <= '9') || c == ' ' || c == '-';
             });
         if (!good) {
-            fail(what + " may have only letters, digits, spaces and '-', "
-                        "at most 40");
+            fail(what + " may have only letters, digits, spaces" +
+                 (dots ? ", '.'" : "") + " and '-', at most 40");
             return {};
         }
         return value.text;
@@ -263,7 +267,7 @@ SceneThemeResult parseSceneTheme(const std::string& json) {
         return result;
     }
     if (!check.object(root, "theme.json",
-                      {"format", "name", "scene", "depth", "eye", "colours",
+                      {"format", "name", "author", "licence", "scene", "depth", "eye", "colours",
                        "amounts"}) ||
         !check.object(root["eye"], "eye", {"x", "y", "radius"}) ||
         !check.object(root["colours"], "colours",
@@ -277,6 +281,8 @@ SceneThemeResult parseSceneTheme(const std::string& json) {
 
     SceneTheme theme;
     theme.name = check.label(root["name"], "name");
+    theme.author = check.label(root["author"], "author", true);
+    theme.licence = check.label(root["licence"], "licence", true);
     theme.scene = check.picture(root["scene"], "scene");
     theme.depth = check.picture(root["depth"], "depth");
 
@@ -438,7 +444,8 @@ std::vector<SceneThemeEntry> listSceneThemes(
         const LoadedSceneTheme loaded =
             loadSceneTheme(root, entry->path().filename().string());
         if (!loaded.id.empty()) {
-            found.push_back({loaded.id, loaded.theme.name});
+            found.push_back({loaded.id, loaded.theme.name,
+                             loaded.theme.author, loaded.theme.licence});
         }
         if (found.size() == kMostThemes) {
             break;

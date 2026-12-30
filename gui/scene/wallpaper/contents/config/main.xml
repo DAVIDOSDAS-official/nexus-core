@@ -10,10 +10,10 @@
       <default></default>
     </entry>
     <entry name="Level" type="Int">
-      <label>2 Full, 1 Balanced, 0 Still</label>
+      <label>3 Ultra, 2 Full, 1 Balanced, 0 Still</label>
       <default>1</default>
       <min>0</min>
-      <max>2</max>
+      <max>3</max>
     </entry>
   </group>
 </kcfg>

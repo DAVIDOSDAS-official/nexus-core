@@ -43,8 +43,8 @@ already offer Qt 6.12.1, so the next image build will have newer parts.
 ## Decided (30 December 2026)
 
 1. **The fog always moves**, and pauses on battery, behind full-screen or
-   maximised windows, and with reduced motion on. Three levels: Full,
-   Balanced and Still.
+   maximised windows, and with reduced motion on. Four levels:
+   Ultra, Full, Balanced and Still.
 2. **`upower` comes first**, as a separate bug fix on its own branch from
    `main`. It is two small packages, 502 KiB together.
 3. **Login and disk unlock are turned on separately.** They belong to the
@@ -154,12 +154,17 @@ turns all day keeps the graphics chip awake as well.
 
 | Level | What moves | How it is drawn (0.2.38) |
 |---|---|---|
-| Full | Everything | 80% of the width and height, at most 2560 points wide, about 60 times a second |
+| Ultra | Everything | 80% of the width and height, at most 2560 points wide, about 60 times a second |
+| Full | Everything | The same size, about 30 times a second (0.2.39; it was 60) |
 | Balanced | Everything, softer | 55%, at most 1440 points wide, 20 times a second |
 | Still | Nothing | One picture, drawn again only when something changes |
 
 The prototype drew Balanced 30 times a second. The wallpaper starts on
-Balanced for now; the measurement on Nexus decides whether that stays.
+Balanced, the default.
+
+**Ultra is never suggested on graphics built into the processor**, by the
+settings page, `nexus showcase` or anything built later. It can be chosen,
+and then the settings page says that it uses more power.
 
 ---
 
@@ -204,13 +209,16 @@ One folder for each theme in `/usr/share/nexus/themes/`. The file
 broken; that is the only place that says "showcase". The engine never
 names a theme, and a test checks that.
 
-**A theme is data only:** `theme.json` and two pictures. No shader, script
+**A theme is data only:** `theme.json`, two pictures, and `LICENSE.txt`
+for people to read. No shader, script
 or QML is ever read from the folder. `theme.json` for Showcase:
 
 ```json
 {
   "format": 1,
   "name": "Showcase",
+  "author": "DAVIDOSDAS",
+  "licence": "CC-BY-SA-4.0",
   "scene": "scene.jpg",
   "depth": "depth.png",
   "eye": { "x": 0.5983, "y": 0.4296, "radius": 0.0885 },
@@ -231,6 +239,7 @@ or QML is ever read from the folder. `theme.json` for Showcase:
 | Folder name | a-z, 0-9 and `-`, up to 32 characters |
 | `format` | 1 |
 | `name` | Letters, digits, spaces and `-`, up to 40 |
+| `author`, `licence` | The same, and `.`. Both are required. For the licence, its short SPDX name |
 | `scene`, `depth` | A plain `.jpg` or `.png` name in the same folder, up to 24 MiB. No links, no other folders |
 | Scene size | 1280x720 to 7680x4320, width 1.3 to 3.6 times the height |
 | Depth size | 320x180 to 7680x4320, the same shape as the scene. Black is near, white is far |
@@ -671,7 +680,8 @@ The design does not show these, except the terminal.
 - **Our own drawings and sounds** need an open licence written beside
   them. `image/artwork/` cannot hold them: it falls under `TRADEMARKS.md`,
   which is not an open licence. They go in the theme's own folder in
-  `image/themes/`; the licence for the pictures is not chosen yet.
+  `image/themes/`. Showcase's pictures and interface parts are CC BY-SA
+  4.0, by DAVIDOSDAS.
 - **The building is the Nexus mark.** `TRADEMARKS.md` covers the
   node-graph N "in any colour or size", so the pictures stay a trademark.
   That is the one exception to "openly licensed", and it should be said
@@ -759,6 +769,11 @@ its limit, the shader is made lighter and measured again before step 3.
 
 ### Test-window result, 30 December 2026 (not a KDE result)
 
+**Measured before 0.2.39: "Full" in these tables is what is now called
+Ultra** (60 pictures a second). The new Full, at 30, is not measured yet:
+one try was thrown away because the test window was covered, and a covered
+window is not drawn.
+
 The Acer (Swift SFG16-71, i7-1355U, Iris Xe, 3200x2000 at 120 Hz), plugged
 in, on Pop!_OS with COSMIC. The engine ran in a 960x600 window
 (`gui/scene/test/TestWindow.qml`) but drew as many points as it would for
@@ -771,9 +786,10 @@ busy drawing.
 | Ordinary picture | 0% | 3.3–4.1% | 0% | 0.1% | 0 |
 | Still | 0–0.1% | 3.3–3.9% | 0% | 0.1% | 0 |
 | Balanced | 7.6–8.0% | 18–22% | 15% | 5% | 20 |
-| Full | 21% | 39–42% | 48–52% | 8% | 62–63 |
+| Ultra (then Full) | 21% | 39–42% | 48–52% | 8% | 62–63 |
 
-- **Still meets its limit.** Balanced and Full are **over** theirs, for CPU
+- **Still meets its limit.** Balanced and
+  Ultra are **over** (Ultra against Full's limit), for CPU
   and GPU.
 - The GPU ran far below its top speed (1300 MHz), so "15% busy" is less
   work than it sounds. That is why power matters most.
@@ -785,9 +801,9 @@ busy drawing.
   | Ordinary picture | 4 | 4.9–5.4 W | 5.1 W | |
   | Still | 4 | 4.5–5.2 W | 4.9 W | nothing measurable |
   | Balanced | 5 | 5.3–5.6 W | 5.5 W | about 0.4 W |
-  | Full | 3 | 8.7–9.3 W | 9.0 W | about 3.9 W |
+  | Ultra (then Full) | 3 | 8.7–9.3 W | 9.0 W | about 3.9 W |
 
-  Balanced **meets** its 1 W limit. Full is **over** its 2.5 W limit. Two
+  Balanced **meets** its 1 W limit. Ultra is over the 2.5 W set for Full. Two
   runs of the same still picture differ by up to 0.7 W, so 0.4 W is a
   rough figure.
 - Already made lighter: before that, Balanced kept the chip busy for 34% of

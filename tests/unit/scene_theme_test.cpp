@@ -17,7 +17,8 @@ namespace fs = std::filesystem;
 namespace {
 
 const char* kGood = R"({
-  "format": 1, "name": "Test 1", "scene": "scene.png", "depth": "depth.png",
+  "format": 1, "name": "Test 1", "author": "A. Person",
+  "licence": "CC-BY-SA-4.0", "scene": "scene.png", "depth": "depth.png",
   "eye": {"x": 0.25, "y": 0.75, "radius": 0.1},
   "colours": {"glow": "#ff0080", "beam": "#000000", "sparks": "#ffffff",
     "fog": "#102030", "fog-near-eye": "#102030", "rain": "#102030",
@@ -92,6 +93,8 @@ TEST(SceneThemeTest, ReadsEveryValue) {
     const auto result = parseSceneTheme(kGood);
     ASSERT_TRUE(result.theme) << result.error;
     EXPECT_EQ(result.theme->name, "Test 1");
+    EXPECT_EQ(result.theme->author, "A. Person");
+    EXPECT_EQ(result.theme->licence, "CC-BY-SA-4.0");
     EXPECT_EQ(result.theme->scene, "scene.png");
     EXPECT_DOUBLE_EQ(result.theme->eyeX, 0.25);
     EXPECT_DOUBLE_EQ(result.theme->eyeY, 0.75);
@@ -127,6 +130,22 @@ TEST(SceneThemeTest, ValuesOutsideTheirRangeAreRefused) {
         const auto result = parseSceneTheme(changed(from, to));
         EXPECT_FALSE(result.theme) << to;
         EXPECT_FALSE(result.error.empty()) << to;
+    }
+}
+
+TEST(SceneThemeTest, AThemeMustSayItsAuthorAndLicence) {
+    const std::vector<std::pair<std::string, std::string>> cases = {
+        {"\"author\": \"A. Person\",", ""},
+        {"\"licence\": \"CC-BY-SA-4.0\",", ""},
+        {"\"A. Person\"", "\"\""},
+        {"\"CC-BY-SA-4.0\"", "\"\""},
+        {"\"CC-BY-SA-4.0\"", "4"},
+        {"\"CC-BY-SA-4.0\"", "\"<b>free</b>\""},
+    };
+    for (const auto& [from, to] : cases) {
+        const auto result = parseSceneTheme(changed(from, to));
+        EXPECT_FALSE(result.theme) << from << " -> " << to;
+        EXPECT_FALSE(result.error.empty()) << from << " -> " << to;
     }
 }
 

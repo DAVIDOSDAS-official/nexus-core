@@ -10,7 +10,7 @@ Item {
     readonly property alias usedTheme: folder.used
     readonly property alias problem: folder.problem
 
-    // 2 Full, 1 Balanced, 0 Still
+    // 3 Ultra, 2 Full, 1 Balanced, 0 Still
     property int level: 1
     // Set by whoever knows about batteries and windows. The last picture
     // stays; nothing is redrawn.
@@ -25,12 +25,13 @@ Item {
     // chip busy about twice as long as 1056).
     property real screenPixels: width * Screen.devicePixelRatio
     readonly property int drawnWidth: Math.max(1, Math.round(
-        level === 2 ? Math.min(screenPixels * 0.8, 2560)
+        level >= 2 ? Math.min(screenPixels * 0.8, 2560)
         : level === 1 ? Math.min(screenPixels * 0.55, 1440)
         : screenPixels))
-    // 60 and 20 pictures a second. Slow fog does not need more than 20,
-    // and every picture also costs the program that shows the windows.
-    property int frameTime: level === 2 ? 16 : 50
+    // 60, 30 and 20 pictures a second. Slow fog does not need more than
+    // 20, and every picture also costs the program that shows the windows:
+    // at 60 the processor of an Iris Xe laptop took about 3.9 W more.
+    property int frameTime: level >= 3 ? 16 : level === 2 ? 33 : 50
 
     readonly property bool ready: folder.used !== ""
         && scenePicture.status === Image.Ready

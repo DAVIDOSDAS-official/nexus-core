@@ -3,7 +3,7 @@
 //
 //   qml TestWindow.qml -- LEVEL [THEMES-FOLDER [THEME [PIXELS-WIDE [MILLISECONDS]]]]
 //
-// LEVEL is still, balanced, full, or picture (no engine: the starting
+// LEVEL is still, balanced, full, ultra, or picture (no engine: the starting
 // point). PIXELS-WIDE draws as many points as a screen that wide would,
 // inside this small window. MILLISECONDS is the time between frames.
 import QtQuick
@@ -44,7 +44,7 @@ Window {
             id: view
             themesRoot: folder.root
             theme: folder.wanted
-            level: ["still", "balanced", "full"].indexOf(window.mode)
+            level: ["still", "balanced", "full", "ultra"].indexOf(window.mode)
             Component.onCompleted: {
                 if (window.screenPixels > 0)
                     screenPixels = window.screenPixels;
