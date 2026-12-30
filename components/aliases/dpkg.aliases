@@ -355,3 +355,29 @@ Resolves-To: mesa-va-drivers | intel-media-va-driver
 # (0.2.25, the Acer: Firefox had only a close button).
 Capability: gtk-app-settings
 Resolves-To: kde-config-gtk-style
+
+# Parts KDE packages only recommend (0.2.43). power-profiles: Fedora's
+# default is tuned-ppd; KDE talks to either in the same way.
+Capability: power-profiles
+Resolves-To: power-profiles-daemon | tuned-ppd
+
+Capability: bluetooth-settings
+Resolves-To: bluedevil
+
+Capability: spell-checking
+Resolves-To: sonnet6-plugins
+
+Capability: image-formats
+Resolves-To: qt6-image-formats-plugins
+
+Capability: video-thumbnails
+Resolves-To: ffmpegthumbs
+
+Capability: system-sounds
+Resolves-To: libcanberra-pulse
+
+Capability: scanner-drivers-hp
+Resolves-To: libsane-hpaio
+
+Capability: rar-archives
+Resolves-To: unar

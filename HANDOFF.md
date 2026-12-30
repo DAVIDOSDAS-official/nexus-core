@@ -3,7 +3,7 @@
 Updated 30 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.42** (patches 1–174, 177, 178 and 180, together on the branch small-fixes; 175 and 176 are on live-wallpaper, 179 on continuity-plan). **943 automated tests**: 938 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch small-fixes, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.43** (patches 1–174, 177, 178, 180 and 181, on the branch kde-laptop-parts; 175 and 176 are on live-wallpaper, 179 on continuity-plan). **944 automated tests**: 939 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch kde-laptop-parts, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,43 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 181 (0.2.43, branch kde-laptop-parts): power profiles, Bluetooth and six more parts KDE only recommends; Power & Battery always in new panels.** By Claude, 30 Dec. Committed locally, not pushed. From main after #16; patches 175, 176 and 179 are on other branches.
+- **Found** on the Asus: KDE said power profiles are not available. The
+  image installs no recommended packages, and powerdevil only recommends
+  the service behind the slider. The fourth gap of this kind.
+- **Power profiles: tuned-ppd**, Fedora's default. Measured in a container:
+  tuned-ppd 3 MiB on disk (8 packages), about 52 MB memory;
+  power-profiles-daemon 0.2 MiB, about 2 MB. Both offer KDE the same three
+  profiles. The memory is the only thing against tuned-ppd, not a strong
+  reason to leave Fedora's default.
+- **Also added**, each for something that visibly did not work: bluedevil
+  with bluez (there was no Bluetooth at all), kf6-sonnet-hunspell (spell
+  checking), qt6-qtimageformats (WebP, TIFF), ffmpegthumbs (video
+  previews), libcanberra-backend-pulse (notification sounds),
+  libsane-hpaio (HP scanners), unar (RAR in Ark). 23 packages, 26 MiB.
+  bluetooth.service is on, as in Fedora; it was not in the image before.
+- **Everything else KDE recommends** and we do not ship, with size and what
+  is missing without it: `docs/KDE-RECOMMENDED.md`.
+- **Panel:** `image/plasma/battery-in-panel.sh` changes one line of
+  Plasma's default panel at image build. With a battery, the tray of a
+  *new* panel has Power & Battery under "always shown". Plasma runs that
+  script only for an account without a panel. The build stops if Plasma
+  changes the line.
+- **Tried with real Plasma 6.8.4 in a container:** a new account with a
+  battery has the setting; one without a battery does not (the script was
+  pointed at an empty path, the container sees this machine's battery); an
+  account that already had its panel kept the file byte for byte. KDE's
+  power service listed three profiles and switched to each, tuned followed.
+  polkit ran without its sandbox and with a rule that allows the test user,
+  because a container has no real login. Ark opened a RAR file with unar
+  and not without it.
+- **Tests:** `BatteryInPanel` (new); `EverydayTools` checks the eight parts
+  and the panel step, 36 planted removals (was 32). The KDE list was
+  generated again in a container: eight new lines, nothing else changed.
+- **Test needed** on the Asus with a real image: the slider, Bluetooth with
+  a real device, an HP scanner, notification sounds, and the battery in the
+  panel of a new account. No full image was built.
 
 **Patch 180 (0.2.42, branch update-download-retry): `nexus update --apply` tries a broken-off download again.** By Claude, 30 Dec. Committed locally, not pushed. From main; 0.2.38 to 0.2.41 and patches 175 to 179 are on other branches.
 - **Found** on the Asus: the update stopped at layer 52 of 132 with

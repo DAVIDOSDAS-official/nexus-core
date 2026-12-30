@@ -99,6 +99,9 @@ add_test(NAME EverydayTools
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh ${PROJECT_SOURCE_DIR})
 add_test(NAME EverydayToolsSelfTest
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/everyday-tools-check.sh --self-test ${PROJECT_SOURCE_DIR})
+# Power & Battery in the panel of new accounts with a battery (0.2.43).
+add_test(NAME BatteryInPanel
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/battery-in-panel-check.sh ${PROJECT_SOURCE_DIR})
 # fastfetch shows Nexus-CORE's logo and name, not Fedora's (0.2.22).
 add_test(NAME Fastfetch
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/fastfetch-check.sh ${PROJECT_SOURCE_DIR})

@@ -962,6 +962,18 @@ RUN if [ -x /usr/bin/kded6 ] && ! tr -d '\0' < /usr/bin/kded6 | grep -aqF kded5r
         echo "kded6 no longer reads kded5rc: move image/background-services/kded5rc to its new name." >&2; exit 1; \
     fi
 
+# Power & Battery always in the panel on a computer with a battery
+# (0.2.43). Only in panels made from now on: an account that has one
+# keeps it. The script says how, and stops the build if Plasma's own
+# default panel no longer looks as it expects.
+COPY image/plasma/battery-in-panel.sh /usr/libexec/nexus/battery-in-panel
+RUN panel=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js; \
+    if rpm -q plasma-desktop > /dev/null 2>&1; then \
+        bash /usr/libexec/nexus/battery-in-panel "${panel}"; \
+    else \
+        echo "No Plasma in this edition; no panel to change."; \
+    fi
+
 # Firefox and other GTK apps with their own title bar: minimize,
 # maximize and close, not GNOME's close button alone (0.2.25, the Acer).
 # kde-gtk-config (in the KDE list) follows the person's Plasma settings
