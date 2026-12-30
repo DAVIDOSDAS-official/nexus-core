@@ -55,3 +55,11 @@ google-carlito-fonts            # font-metric-calibri
 google-noto-serif-fonts         # font-serif
 upower                          # battery-status
 kde-gtk-config                  # gtk-app-settings
+tuned-ppd                       # power-profiles
+bluedevil                       # bluetooth-settings
+kf6-sonnet-hunspell             # spell-checking
+qt6-qtimageformats              # image-formats
+ffmpegthumbs                    # video-thumbnails
+libcanberra-backend-pulse       # system-sounds
+libsane-hpaio                   # scanner-drivers-hp
+unar                            # rar-archives
