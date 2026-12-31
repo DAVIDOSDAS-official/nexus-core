@@ -162,6 +162,14 @@ check() {
     # 0.2.45: tuned-ppd could not write its log on an updated machine.
     printf '%s\n' "${text}" | grep -qF "'d /var/log/tuned 0755 root root -\nZ /var/log/tuned - - - -\n'" ||
         { echo "MISSING: the image does not label tuned's log folder at boot"; problems=$((problems + 1)); }
+    # 0.2.45, weekly build 141: the same for Bluetooth's and upower's folders.
+    # 0700 is the package's own mode: the pairing keys are in there.
+    local folder mode
+    for pair in bluez=bluetooth=0700 upower=upower=0755; do
+        IFS='=' read -r package folder mode <<< "${pair}"
+        printf '%s\n' "${text}" | tr -s ' ' | grep -qxF "RUN if rpm -q --quiet ${package}; then printf 'd /var/lib/${folder} ${mode} root root -\nZ /var/lib/${folder} - - - -\n' > /usr/lib/tmpfiles.d/nexus-${folder}.conf; fi" ||
+            { echo "MISSING: the image does not make and label /var/lib/${folder} (${mode}, root) at boot"; problems=$((problems + 1)); }
+    done
     grep -qxF '        run: bash image/check-var-labels.sh "localhost/nexus-os:${PROFILE}"' \
         "${root}/.github/workflows/weekly-image.yml" ||
         { echo "MISSING: the weekly build does not check the labels in /var"; problems=$((problems + 1)); }
@@ -258,9 +266,13 @@ no bluetooth|image/generated/kde.rpm.list|/^bluedevil /d|no bluedevil
 rar resolves elsewhere|components/aliases/rpm.aliases|s/^Resolves-To: unar$/Resolves-To: unrar/|does not resolve to unar
 panel step gone|image/Containerfile|s/bash \/usr\/libexec\/nexus\/battery-in-panel/true/|does not put Power
 tuned not labelled|image/Containerfile|s/nZ \/var\/log\/tuned/n/|does not label tuned's log folder
+bluetooth not labelled|image/Containerfile|s/nZ \/var\/lib\/bluetooth/n/|does not make and label /var/lib/bluetooth
+pairing keys readable|image/Containerfile|s/bluetooth 0700/bluetooth 0755/|does not make and label /var/lib/bluetooth
+bluetooth without bluez|image/Containerfile|s/rpm -q --quiet bluez/true/|does not make and label /var/lib/bluetooth
+upower not labelled|image/Containerfile|s/nZ \/var\/lib\/upower/n/|does not make and label /var/lib/upower
 labels not checked|.github/workflows/weekly-image.yml|/check-var-labels/d|does not check the labels in /var
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 38 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 42 planted removals were caught."
     exit "${failures}"
 fi
 
