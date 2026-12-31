@@ -108,6 +108,7 @@ RUN dnf install -y \
         make \
         qt6-qtbase-devel \
         qt6-qtdeclarative-devel \
+        qt6-qtshadertools-devel \
     && dnf clean all
 
 COPY . /src
@@ -124,11 +125,13 @@ RUN cmake -S /src -B /build \
         -DCMAKE_BUILD_TYPE=Release \
         -DNEXUS_BUILD_TESTS=OFF \
         -DNEXUS_BUILD_SHOP=ON \
+        -DNEXUS_BUILD_SCENE=ON \
         -DNEXUS_COMMIT_OVERRIDE="${NEXUS_COMMIT}" \
     && cmake --build /build --parallel "$(nproc)" \
     && bash /src/tools/check-hardening.sh \
            --expect=fortify,assertions,cet,stack-clash \
-           /build/cli/nexus /build/gui/shop/nexus-shop
+           /build/cli/nexus /build/gui/shop/nexus-shop \
+           /build/gui/scene/qml/org/nexus/scene/libnexus-scene.so
 # The last lines (0.1.87, audit; 0.1.88): every protection
 # CMakeLists.txt asks for is read back from the two programs that go
 # into the image -- position independent, full RELRO, a stack that
@@ -1137,6 +1140,27 @@ COPY --from=builder /build/cli/nexus /usr/bin/nexus
 COPY --from=builder /build/gui/shop/nexus-shop /usr/bin/nexus-shop
 COPY image/shop/nexus-shop.desktop /usr/share/applications/nexus-shop.desktop
 COPY image/shop/nexus-shop.svg /usr/share/icons/hicolor/scalable/apps/nexus-shop.svg
+
+# The live wallpaper engine and its themes (0.2.38). KDE only: it is a
+# Plasma wallpaper. It is one more choice in KDE's wallpaper settings and
+# does nothing until somebody picks it. COPY, not bind mounts: when a
+# mount failed here, podman emptied the folder it had mounted.
+COPY --from=builder /build/gui/scene/qml/org/nexus/scene /usr/lib64/qt6/qml/org/nexus/scene
+COPY gui/scene/wallpaper /usr/share/plasma/wallpapers/org.nexus.scene
+COPY image/themes /usr/share/nexus/themes
+RUN set -eu; \
+    engine=/usr/lib64/qt6/qml/org/nexus/scene; \
+    wallpaper=/usr/share/plasma/wallpapers/org.nexus.scene; \
+    if ! command -v plasmashell > /dev/null; then \
+        rm -r "${engine}" "${wallpaper}" /usr/share/nexus/themes; \
+        echo "No Plasma in this edition; no live wallpaper."; \
+        exit 0; \
+    fi; \
+    chmod -R u=rwX,go=rX "${engine}" "${wallpaper}" /usr/share/nexus/themes; \
+    test -s "${engine}/libnexus-scene.so"; \
+    if ldd "${engine}/libnexus-scene.so" | grep 'not found'; then \
+        echo "The live wallpaper engine misses a library." >&2; exit 1; \
+    fi
 
 # The brightness keys (0.1.38): bigger steps and a bar on screen. The
 # keys themselves are pointed here by lxqt-defaults (new users) and by

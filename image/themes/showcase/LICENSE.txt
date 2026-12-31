@@ -1,0 +1,16 @@
+Showcase: the pictures in this folder, and Showcase's interface parts
+when they are added here.
+
+Copyright 2026 DAVIDOSDAS
+
+Licensed under Creative Commons Attribution-ShareAlike 4.0 International
+(CC BY-SA 4.0). The full text of the licence:
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+In short, and not in place of that text: you may copy, share and change
+them, also for money, if you name DAVIDOSDAS, link to the licence, say
+what you changed, and share your version under the same licence.
+
+This licence does not cover trademarks. The building in the pictures is
+the Nexus mark; what you may do with the mark is in TRADEMARKS.md in the
+Nexus-CORE repository.

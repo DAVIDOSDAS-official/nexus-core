@@ -3,7 +3,7 @@
 Updated 30 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.43** (patches 1–174, 177, 178, 180 and 181, on the branch kde-laptop-parts; 175 and 176 are on live-wallpaper, 179 on continuity-plan). **944 automated tests**: 939 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch kde-laptop-parts, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.44** (patches 1–178, 180 and 181, on the branch live-wallpaper with kde-laptop-parts merged in; 179 is on continuity-plan). **965 automated tests**: 960 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch live-wallpaper, normal build); `UpdateTrust`, one of the five, passed as root in a throwaway container. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -64,6 +64,13 @@ Fedora versions: 43 44".
 - **Tests:** `BatteryInPanel` (new); `EverydayTools` checks the eight parts
   and the panel step, 36 planted removals (was 32). The KDE list was
   generated again in a container: eight new lines, nothing else changed.
+- **Merged into live-wallpaper (0.2.44):** all tests and the wallpaper
+  checks (theme tests, `SceneEngine`, its self-test) passed. The merged
+  engine was built on Fedora 45 and picked in a Plasma session in a
+  container, beside the new battery setting: on mains it moved (91% of the
+  points changed between two pictures), with UPower stopped it stood still
+  (0%). The 23 situations of patch 176 were not run again; their script is
+  not in the repository.
 - **Test needed** on the Asus with a real image: the slider, Bluetooth with
   a real device, an HP scanner, notification sounds, and the battery in the
   panel of a new account. No full image was built.
@@ -148,6 +155,49 @@ Fedora versions: 43 44".
 - **Not run:** the full image build (disk 99% full). **Test needed:** the
   switch in System Settings (it is called "Donation Request") on a Nexus
   machine.
+
+**Patch 176 (0.2.39, branch live-wallpaper): four levels, and themes must name author and licence.** By Claude, 30 Dec. Committed locally, not pushed.
+- **Levels.** Full draws 30 pictures a second instead of 60. The old Full is
+  a fourth level, Ultra; the settings page says it uses more power. Never
+  suggest Ultra on graphics built into the processor. Balanced is unchanged
+  and the default.
+- **Licence.** Showcase's pictures and interface parts are CC BY-SA 4.0, by
+  DAVIDOSDAS (`image/themes/showcase/LICENSE.txt`). `author` and `licence`
+  are required in theme.json; the settings page shows them. The Nexus mark
+  in the pictures stays under TRADEMARKS.md.
+- **Passed:** the theme tests (one new), `SceneEngine` (three new planted
+  faults), 23 situations and the settings page in a KDE session in a
+  container.
+- **Measured in a test window on the Acer, not in KDE** (5 clean runs):
+  Full takes 12% CPU and about 36% GPU, over its limits (6% and 25%), and
+  about 2 W less than Ultra. Whether it meets its 2.5 W limit is not
+  settled: 1.4 W above the average ordinary picture, 2.9 W above the
+  quietest. 13 of 32 runs were left out; the rule and their numbers are in
+  docs/SHOWCASE.md. **Test needed:** the same in KDE on a Nexus laptop.
+
+**Patch 175 (0.2.38, branch live-wallpaper): the live wallpaper, as an engine that reads a theme folder.** By Claude, 30 Dec. Committed locally, not pushed. The branch starts from kde-upower and has showcase-plan merged in.
+- **What.** `gui/scene/` (Qt library `org.nexus.scene`, one shader, a Plasma
+  wallpaper) and `system/scene_theme` (reads and checks a theme).
+  `image/themes/showcase` is the first theme; `image/themes/default` names
+  the fallback. Themes are data only. Format: docs/SHOWCASE.md, "The theme
+  folder". It is one more choice in KDE's wallpaper settings and does
+  nothing until picked.
+- **It stays still** on battery, when the battery is unknown, when locked,
+  behind a maximised or full-screen window, and with animations off.
+- **Passed:** 18 theme tests, `SceneEngine` and its self-test, two fuzz
+  targets (830,050 and 3,331,941 runs), the hardening check on the library,
+  and 22 situations in a KDE session in a container (stand-in battery and
+  screen locker). The image's install step was tried on the local KDE image,
+  with and without Plasma.
+- **Measured in a test window on the Acer, not in KDE:** Still costs
+  nothing. Balanced and Full are over the plan's proposed limits (table in
+  docs/SHOWCASE.md). Power above an ordinary picture: Balanced about
+  0.4 W (limit 1 W, met), Full about 3.9 W (limit 2.5 W, over).
+- **Found on the way:** a failed `RUN --mount=type=bind` made podman empty
+  the mounted folders (in a scratch copy). The image step uses COPY.
+- **Not run:** the full image build and the VM. **Needs real hardware
+  (test needed):** a Nexus laptop, a real battery, two screens, the real
+  lock screen, and the wallpaper following the mouse.
 
 **Patch 174 (0.2.37, branch kde-upower): the KDE edition gets `upower`, the service KDE reads the battery through.** By Claude, 30 Dec. Committed locally, not pushed.
 - **Found** while planning Showcase. The local KDE image (0.2.34) has

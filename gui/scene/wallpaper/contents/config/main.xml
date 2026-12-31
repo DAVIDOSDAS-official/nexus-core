@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="Theme" type="String">
+      <label>Theme folder; empty is the default one</label>
+      <default></default>
+    </entry>
+    <entry name="Level" type="Int">
+      <label>3 Ultra, 2 Full, 1 Balanced, 0 Still</label>
+      <default>1</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
+  </group>
+</kcfg>

@@ -69,6 +69,7 @@ add_executable(component_test
     unit/leftovers_test.cpp
     unit/add_on_record_test.cpp
     unit/root_fstab_test.cpp
+    unit/scene_theme_test.cpp
 )
 
 # add_on_choices_test reads the real profiles and aliases (0.2.18).
@@ -316,6 +317,13 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME NetworkHygiene
              COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/check-network-hygiene.py ${PROJECT_SOURCE_DIR})
 endif()
+
+# The live wallpaper engine names no theme and takes no code from one
+# (0.2.38). The second one breaks a copy and must notice.
+add_test(NAME SceneEngine
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/scene-engine-check.sh ${PROJECT_SOURCE_DIR})
+add_test(NAME SceneEngineSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/scene-engine-check.sh ${PROJECT_SOURCE_DIR} --self-test)
 
 # 0.2.4: nexus help names every command nexus accepts.
 add_test(NAME HelpListsEveryCommand

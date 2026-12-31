@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "Showcase",
+  "author": "DAVIDOSDAS",
+  "licence": "CC-BY-SA-4.0",
+  "scene": "scene.jpg",
+  "depth": "depth.png",
+  "eye": { "x": 0.5983, "y": 0.4296, "radius": 0.0885 },
+  "colours": {
+    "glow": "#ff540d",
+    "beam": "#ff8033",
+    "sparks": "#ff6b1a",
+    "fog": "#787d81",
+    "fog-near-eye": "#f2752e",
+    "rain": "#8c99a3",
+    "drones": ["#ff4714", "#ebe6d1"]
+  },
+  "amounts": {
+    "fog": 1,
+    "rain": 1,
+    "drones": 6,
+    "sparks": 12,
+    "beam": 1,
+    "flicker": 1,
+    "ripple": 1
+  }
+}

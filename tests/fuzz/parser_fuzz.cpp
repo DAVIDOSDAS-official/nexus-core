@@ -48,6 +48,7 @@
 #include <nexus/system/rpm_database.hpp>
 #include <nexus/system/rpm_source.hpp>
 #include <nexus/system/rpm_version.hpp>
+#include <nexus/system/scene_theme.hpp>
 #include <nexus/system/security_audit.hpp>
 #include <nexus/system/services.hpp>
 #include <nexus/system/snap_source.hpp>
@@ -102,6 +103,8 @@ int main(int argc, char** argv) {
     const std::string only = argc > 2 ? argv[2] : "";
     std::vector<Target> targets = {
 {"parseJson", [](S s){ ns::parseJson(s); }, {R"({"a":[1,2.5e3,"xé\n",null,true,{"b":{}}],"c":-0.1})"}},
+{"parseSceneTheme", [](S s){ ns::parseSceneTheme(s); }, {R"({ "format": 1, "name": "Showcase", "scene": "scene.jpg", "depth": "depth.png", "eye": { "x": 0.5983, "y": 0.4296, "radius": 0.0885 }, "colours": { "glow": "#ff540d", "beam": "#ff8033", "sparks": "#ff6b1a", "fog": "#787d81", "fog-near-eye": "#f2752e", "rain": "#8c99a3", "drones": ["#ff4714", "#ebe6d1"] }, "amounts": { "fog": 1, "rain": 1, "drones": 6, "sparks": 12, "beam": 1, "flicker": 1, "ripple": 1 } })"}},
+{"pictureSize", [](S s){ ns::pictureSize(s); }, {std::string("\xFF\xD8\xFF\xE0\x00\x06JFIF\xFF\xC0\x00\x0B\x08\x04\x38\x07\x80\x01\x01\x01\x01", 23), std::string("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x07\x80\x00\x00\x04\x38\x08\x02\x00\x00\x00", 29)}},
 {"XmlReader", [](S s){ ns::XmlReader r(s); int n = 0; while (r.next() != ns::XmlReader::Event::None && r.current() != ns::XmlReader::Event::Error && ++n < 2000000) { (void)r.name(); (void)r.text(); (void)r.attribute("href"); } }, {"<?xml version=\"1.0\"?><a b=\"c&amp;d\"><!-- x --><e f='g'/>text &#65;&#x41;<![CDATA[z]]></a>"}},
 {"decodeEntities", [](S s){ ns::decodeEntities(s); }, {"a &amp; &lt; &#65; &#x1F600; &bogus; &#99999999999;"}},
 {"parseRepodataPrimary", [](S s){ ns::parseRepodataPrimary(s); }, {"<metadata><package type=\"rpm\"><name>a</name><arch>x86_64</arch><version epoch=\"0\" ver=\"1\" rel=\"2\"/><size installed=\"12\"/><format><rpm:provides><rpm:entry name=\"a\" flags=\"EQ\" epoch=\"0\" ver=\"1\"/></rpm:provides><rpm:requires><rpm:entry name=\"(b if c)\"/></rpm:requires></format></package></metadata>"}},
