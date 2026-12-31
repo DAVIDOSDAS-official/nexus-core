@@ -3,7 +3,7 @@
 Updated 31 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.45** (patches 1–178 and 180–182, on the branch laptop-fixes, from main after #18; 179 is on continuity-plan). **973 automated tests**: 968 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (31 Dec, on Pop!_OS, branch laptop-fixes, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.45** (patches 1–178 and 180–183, on the branch var-label-lines, from main c92d4db; 179 is on continuity-plan). **973 automated tests**: 968 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (31 Dec, on Pop!_OS, branch var-label-lines, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,27 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 183 (0.2.45, branch var-label-lines): labels for Bluetooth's and upower's folders.** By Claude, 31 Dec. Committed locally, not pushed. From main c92d4db.
+- **Why:** weekly build 141 stopped at "Check the labels in /var", on
+  `/var/lib/bluetooth` (kde) and `/var/lib/upower` (both). Patch 182's
+  check had only been tried on a 0.2.34 image, from before either package.
+- **Fix:** `nexus-bluetooth.conf` and `nexus-upower.conf` in tmpfiles.d,
+  each only where its package is installed. Owner and mode are the
+  packages' own: root, 0700 and 0755. Nothing was added to KNOWN.
+- **Was there a real fault?** Not for a missing folder: without our lines
+  systemd made both with the right label. But a folder with a wrong label
+  stayed wrong after a restart without our lines; with them it is mended.
+- **Tried on a real start** (VM without root, published kde-0.2.44,
+  SELinux enforcing; same bluez, upower, tuned and policy versions as
+  build 141): wrong labels on both folders and on files inside, updated to
+  0.2.44 plus these lines, one restart. Labels right; content, owner, mode
+  and date unchanged; another user cannot open the Bluetooth folder.
+- **Label check:** passes on 0.2.44 plus the lines, kde and minimal; fails
+  on both without them, as build 141 did.
+- **Tests:** `EverydayTools` (42 planted removals, was 38).
+- **Test needed:** the weekly build on GitHub; a laptop with a real paired
+  device (the VM has no Bluetooth adapter; the pairing was a made-up file).
 
 **Patch 182 (0.2.45, branch laptop-fixes): four faults from the Asus and the Acer.** By Claude, 31 Dec. Committed locally, not pushed. From main after #18.
 - **Power profiles.** Cause as reported: tuned-ppd may not write its log.

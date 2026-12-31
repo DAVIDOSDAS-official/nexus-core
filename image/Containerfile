@@ -976,6 +976,22 @@ RUN if rpm -q --quiet tuned; then \
             > /usr/lib/tmpfiles.d/nexus-tuned.conf; \
     fi
 
+# The same for Bluetooth's and upower's folders (0.2.45, weekly build
+# 141 stopped on them). Started with a folder missing, systemd makes it
+# with the right label by itself (their services have StateDirectory=).
+# But a folder that is there with a wrong label stays wrong: tried on a
+# real start with SELinux enforcing. "Z" mends that, and changes no
+# owner, mode or content. The modes are the packages' own; 0700 on
+# /var/lib/bluetooth keeps the pairing keys from everyone but root.
+RUN if rpm -q --quiet bluez; then \
+        printf 'd /var/lib/bluetooth 0700 root root -\nZ /var/lib/bluetooth - - - -\n' \
+            > /usr/lib/tmpfiles.d/nexus-bluetooth.conf; \
+    fi
+RUN if rpm -q --quiet upower; then \
+        printf 'd /var/lib/upower 0755 root root -\nZ /var/lib/upower - - - -\n' \
+            > /usr/lib/tmpfiles.d/nexus-upower.conf; \
+    fi
+
 # Power & Battery always in the panel on a computer with a battery
 # (0.2.43). Only in panels made from now on: an account that has one
 # keeps it. The script says how, and stops the build if Plasma's own
