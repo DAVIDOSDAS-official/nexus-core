@@ -25,11 +25,16 @@ WallpaperItem {
         // which is how KDE says reduced motion.
         paused: !system.onMains || system.locked || root.covering > 0
                 || Kirigami.Units.longDuration <= 1
-        pointerX: hover.hovered && width > 0 ? hover.point.position.x / width * 2 - 1 : 0
-        pointerY: hover.hovered && height > 0 ? hover.point.position.y / height * 2 - 1 : 0
+        pointerX: mouse.inside && width > 0 ? mouse.position.x / width * 2 - 1 : 0
+        pointerY: mouse.inside && height > 0 ? mouse.position.y / height * 2 - 1 : 0
     }
 
-    HoverHandler { id: hover }
+    // Not a HoverHandler: the desktop's icon layer takes the hover, and
+    // no handler here or above is told (0.2.45, pointer_watch.hpp).
+    Nexus.PointerWatch {
+        id: mouse
+        item: root
+    }
 
     TaskManager.VirtualDesktopInfo { id: desktops }
     TaskManager.ActivityInfo { id: activities }

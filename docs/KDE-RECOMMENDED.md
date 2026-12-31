@@ -15,7 +15,7 @@ itself; "with" is everything new it would bring. Sizes are installed size.
 
 | Package | Without it | Size |
 |---|---|---|
-| tuned-ppd | "Power profiles: not available" | 3 MiB with tuned |
+| tuned-ppd | "Power profiles: not available" (until 0.2.45 also with it: a wrong SELinux label stopped it) | 3 MiB with tuned |
 | bluez, bluedevil | no Bluetooth at all: no service, no settings page | 8 MiB |
 | kf6-sonnet-hunspell | spell checking finds no dictionary | 65 KiB |
 | qt6-qtimageformats | WebP and TIFF pictures do not open | 0.4 MiB, 0.7 with |

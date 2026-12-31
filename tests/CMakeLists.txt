@@ -61,6 +61,7 @@ add_executable(component_test
     unit/rollback_test.cpp
     unit/gaming_test.cpp
     unit/security_audit_test.cpp
+    unit/firewall_state_test.cpp
     unit/pins_test.cpp
     unit/site_copy_test.cpp
     unit/plan_apply_test.cpp
@@ -179,6 +180,12 @@ add_test(NAME InstallerBuilderFindsFedora45Repos
 add_test(NAME InstallerBuildStopsWhenBuilderFails
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/installer-builder-exit-check.sh ${PROJECT_SOURCE_DIR})
 set_tests_properties(InstallerBuildStopsWhenBuilderFails PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
+# image/promote.sh moves no tag before the registry hands over every
+# part of the image, several rounds in a row (0.2.45: "blob unknown" on
+# machines that updated right after a release). A pretend registry.
+add_test(NAME ReleaseWaitsForEveryPart
+         COMMAND python3 ${PROJECT_SOURCE_DIR}/tests/release-blobs-check.py ${PROJECT_SOURCE_DIR})
 
 # image/build.sh prunes old nameless builds after a build that
 # finished, and keeps the cache after one that failed (0.2.36, about

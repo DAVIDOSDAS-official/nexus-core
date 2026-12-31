@@ -237,6 +237,11 @@ jobs:
       - name: Check the add-ons
         run: bash image/check-add-ons.sh "localhost/nexus-os:${PROFILE}"
 
+      # 0.2.45: a folder in /var with the wrong SELinux label stopped
+      # tuned-ppd on every machine that got it by updating.
+      - name: Check the labels in /var
+        run: bash image/check-var-labels.sh "localhost/nexus-os:${PROFILE}"
+
       # Values through env, not pasted into the script text (0.1.84,
       # outside review / zizmor: template expansion inside run:).
       - name: Log in to GitHub Container Registry
@@ -271,7 +276,8 @@ jobs:
     # Not when nothing was staged: then there is nothing to approve.
     if: ${{ !cancelled() && (needs.build.outputs.digest_kde != '' || needs.build.outputs.digest_minimal != '') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # image/check-blobs.py may wait up to 25 minutes (0.2.45).
+    timeout-minutes: 45
     environment: release
     permissions:
       contents: read

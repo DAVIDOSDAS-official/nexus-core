@@ -159,6 +159,12 @@ check() {
         grep -qE "^${package}[[:space:]]+# ${capability}$" "${root}/image/generated/kde.rpm.list" ||
             { echo "MISSING: the generated KDE list has no ${package}"; problems=$((problems + 1)); }
     done
+    # 0.2.45: tuned-ppd could not write its log on an updated machine.
+    printf '%s\n' "${text}" | grep -qF "'d /var/log/tuned 0755 root root -\nZ /var/log/tuned - - - -\n'" ||
+        { echo "MISSING: the image does not label tuned's log folder at boot"; problems=$((problems + 1)); }
+    grep -qxF '        run: bash image/check-var-labels.sh "localhost/nexus-os:${PROFILE}"' \
+        "${root}/.github/workflows/weekly-image.yml" ||
+        { echo "MISSING: the weekly build does not check the labels in /var"; problems=$((problems + 1)); }
     printf '%s\n' "${text}" | grep -qx 'COPY image/plasma/battery-in-panel.sh /usr/libexec/nexus/battery-in-panel' &&
         printf '%s\n' "${text}" | grep -qE '^RUN panel=/usr/share/plasma/layout-templates/org\.kde\.plasma\.desktop\.defaultPanel/contents/layout\.js;.*bash /usr/libexec/nexus/battery-in-panel "\$\{panel\}"' ||
         { echo "MISSING: the build does not put Power & Battery in the default panel"; problems=$((problems + 1)); }
@@ -201,10 +207,11 @@ if [ "${1:-}" = "--self-test" ]; then
         rm -rf "${WORK}/t"; mkdir -p "${WORK}/t/image/prompt" "${WORK}/t/image/spectacle" \
             "${WORK}/t/image/generated" "${WORK}/t/components/profiles" "${WORK}/t/components/aliases" \
             "${WORK}/t/image/first-boot" "${WORK}/t/image/gtk" \
-            "${WORK}/t/image/background-services"
+            "${WORK}/t/image/background-services" "${WORK}/t/.github/workflows"
         for f in image/Containerfile image/spectacle/spectaclerc components/profiles/kde.profile \
                  image/first-boot/nexus-setup-reminder image/background-services/kded5rc \
                  components/aliases/rpm.aliases image/generated/kde.rpm.list \
+                 .github/workflows/weekly-image.yml \
                  image/gtk/90_nexus-window-buttons.gschema.override; do
             cp "${ROOT}/${f}" "${WORK}/t/${f}"
         done
@@ -250,8 +257,10 @@ no power profiles|components/profiles/kde.profile|s/^ power-profiles,$//|does no
 no bluetooth|image/generated/kde.rpm.list|/^bluedevil /d|no bluedevil
 rar resolves elsewhere|components/aliases/rpm.aliases|s/^Resolves-To: unar$/Resolves-To: unrar/|does not resolve to unar
 panel step gone|image/Containerfile|s/bash \/usr\/libexec\/nexus\/battery-in-panel/true/|does not put Power
+tuned not labelled|image/Containerfile|s/nZ \/var\/log\/tuned/n/|does not label tuned's log folder
+labels not checked|.github/workflows/weekly-image.yml|/check-var-labels/d|does not check the labels in /var
 BREAKS
-    [ "${failures}" -eq 0 ] && echo "All 36 planted removals were caught."
+    [ "${failures}" -eq 0 ] && echo "All 38 planted removals were caught."
     exit "${failures}"
 fi
 

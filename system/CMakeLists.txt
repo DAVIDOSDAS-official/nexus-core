@@ -47,6 +47,7 @@ add_library(nexus_system
     src/rollback.cpp
     src/gaming.cpp
     src/security_audit.cpp
+    src/firewall_state.cpp
     src/pins.cpp
     src/site_copy.cpp
     src/leftovers.cpp

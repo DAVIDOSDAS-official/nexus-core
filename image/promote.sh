@@ -19,11 +19,12 @@
 #
 # It signs exactly the digest the build job reported -- not whatever a
 # tag says now -- and moves <profile> and <profile>-<version> only once
-# the signature verifies with the public key the machines carry. Until
+# the signature verifies with the public key the machines carry and the
+# registry hands over every part of the image (image/check-blobs.py). Until
 # then machines see no new image at all, rather than an unsigned one
 # they would refuse.
 #
-# Needs: cosign 2.x, skopeo, and a registry login in REGISTRY_AUTH_FILE
+# Needs: cosign 2.x, skopeo, python3, and a registry login in REGISTRY_AUTH_FILE
 # (or podman's default) with write access.
 
 set -uo pipefail
@@ -131,6 +132,18 @@ if ! DOCKER_CONFIG="${AUTHDIR}" cosign verify --insecure-ignore-tlog=true \
     exit 1
 fi
 echo "Signed and verified."
+echo
+
+# Is every part really there, for everyone, every time? (0.2.45) Right
+# after an upload ghcr.io answers "blob unknown" to some requests, and
+# machines whose tag had moved already failed to update. See
+# image/check-blobs.py; the tags wait until it is satisfied.
+if ! python3 "${ROOT}/image/check-blobs.py" "${REPO}" "${DIGEST}"; then
+    echo "The image is signed, but no tag was moved: machines see nothing new" >&2
+    echo "and keep the image they have. Usually the registry only needs more" >&2
+    echo "time. Run this again later; on GitHub: Re-run failed jobs." >&2
+    exit 1
+fi
 echo
 
 # Now the tags machines follow. A copy inside one repository uploads

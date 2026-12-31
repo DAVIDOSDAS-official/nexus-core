@@ -61,7 +61,7 @@ on Still. The first figures are under "Measuring the wallpaper".
 | Part of the design | Verdict | The difference |
 |---|---|---|
 | Live wallpaper: fog, rain, beam, sparks, lights, blinking eye | Exactly | The same shader; Balanced and Full cost more than we wanted |
-| The picture leaning and the eye looking towards the mouse | Nearly | Only while the mouse is over bare desktop |
+| The picture leaning and the eye looking towards the mouse | Nearly | Only while the mouse is over the desktop, not over a window |
 | Dock | Nearly | Drawn for ten fixed apps; other open apps need a place |
 | Spark flying from the dock to a window | Not | Left out |
 | Top piece with workspaces, clock and battery | Nearly | Needs a place for network, sound and notifications |
@@ -188,8 +188,13 @@ and then the settings page says that it uses more power.
 - **The mouse:** in the prototype the scene leans and the eye looks
   towards the mouse. On Wayland a wallpaper is told where the mouse is
   only while it is over the bare desktop. Over a window, the slow drift
-  goes on and the eye stops following. That the desktop passes the mouse
-  on to a wallpaper at all is unchecked.
+  goes on and the eye stops following.
+  Until 0.2.45 it never followed in real Plasma: the icon layer covers
+  the desktop and takes the hover. The engine now reads the mouse from
+  the desktop's window (`gui/scene/pointer_watch.cpp`) and takes nothing
+  from it. Checked in Plasma 6.8.4 in a virtual machine: the eye looks
+  left and right with the mouse; selecting and dragging an icon and both
+  right-click menus work. Unchecked on a laptop and on two screens.
 - **Needs:** the engine; the theme's two pictures (435 KB together, in
   `image/themes/showcase/`); `upower`.
 - **Could break:**
@@ -464,7 +469,7 @@ What the buttons do, where it is not simply yes:
 
 | Switch | Verdict | Why |
 |---|---|---|
-| Performance profile | Not today | KDE has the switch, but the image has no service behind it (`tuned-ppd` or `power-profiles-daemon`), so nothing would happen |
+| Performance profile | Nearly | `tuned-ppd` is in the image since 0.2.43 and starts since 0.2.45; the game window's own switch is not built |
 | FPS counter | Nearly | MangoHud shows it inside the game. It comes with the optional gaming add-on; games in Steam's Flatpak need their own copy (unchecked) |
 | Limit to 60 FPS | Nearly | Also through MangoHud, for games started from this window |
 | Pause updates | Not needed | Nexus never installs updates by itself. The switch would pretend to do something. Instead, the update *message* waits until the game closes |
@@ -766,6 +771,24 @@ Proposed limits, above the starting point:
 
 These numbers are our proposal, not a known standard. If Balanced is over
 its limit, the shader is made lighter and measured again before step 3.
+
+### In KDE on the Acer, 31 December 2026
+
+Nexus 0.2.44, plugged in, Firefox minimised. Power of the whole processor
+package over 60 seconds, **one run each**, measured by the maintainer:
+
+| | Power | |
+|---|---|---|
+| Balanced | 3.24 W | |
+| Full | 4.81 W | 1.57 W more than Balanced |
+| Ultra | 8.18 W | 4.94 W more than Balanced; the fan was audibly faster |
+
+- The ordinary picture was not measured, so the limits above, which count
+  from it, are still open.
+- On the Asus (Celeron N4020) Full is smooth to the eye.
+- Pausing on battery works on both laptops.
+- The list of levels now says next to Ultra that it uses more power and
+  that the fan may speed up (0.2.45).
 
 ### Test-window result, 30 December 2026 (not a KDE result)
 
