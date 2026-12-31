@@ -87,6 +87,7 @@ using nexus::system::pinnedImage;  // pins.hpp (0.1.81)
 #include <nexus/system/transaction_log.hpp>
 #include <nexus/system/add_on_record.hpp>
 #include <nexus/system/plan_check.hpp>
+#include <nexus/system/firewall_state.hpp>
 #include <nexus/system/flatpak_permissions.hpp>
 #include <nexus/system/protection.hpp>
 #include <nexus/system/rpm_version.hpp>

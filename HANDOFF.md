@@ -1,9 +1,9 @@
 # Nexus-CORE — status
 
-Updated 30 December 2026. Paste this at the start of a new session; it is
+Updated 31 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.44** (patches 1–178, 180 and 181, on the branch live-wallpaper with kde-laptop-parts merged in; 179 is on continuity-plan). **965 automated tests**: 960 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (30 Dec, on Pop!_OS, branch live-wallpaper, normal build); `UpdateTrust`, one of the five, passed as root in a throwaway container. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.45** (patches 1–178 and 180–182, on the branch laptop-fixes, from main after #18; 179 is on continuity-plan). **973 automated tests**: 968 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (31 Dec, on Pop!_OS, branch laptop-fixes, normal build). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,55 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 182 (0.2.45, branch laptop-fixes): four faults from the Asus and the Acer.** By Claude, 31 Dec. Committed locally, not pushed. From main after #18.
+- **Power profiles.** Cause as reported: tuned-ppd may not write its log.
+  Why: an update brings nothing into /var, so tuned made `/var/log/tuned`
+  itself and it got the label of `/var/log`. A machine installed fresh
+  from the image is fine, so not "every install" but every machine that
+  got tuned by updating. Fix: a line in tmpfiles.d makes and labels the
+  folder at every boot, before tuned starts.
+- **tuned stays (the maintainer's choice, 31 Dec).** Replacing it with
+  power-profiles-daemon was tried on the same machine and moved over by
+  updating alone. But on a processor without HWP and EPB it offers no
+  Performance, and its other two positions change nothing (seen in the
+  VM; most likely the Asus too, reported for the Celeron N4000).
+- **Check that would have caught it:** `image/check-var-labels.sh`, in the
+  weekly build before anything is staged. It fails on the old image and
+  passes on the fixed one. It compares labels; it is not a boot.
+- **Updates right after a release.** `image/promote.sh` runs
+  `image/check-blobs.py` before it moves a tag: the first byte of every
+  part with a real GET, 5 clean rounds in a row, 60 s apart, at most 25
+  minutes; then it fails and no tag has moved. A release takes at least 4
+  minutes longer. The retry in `nexus update` stays. Not covered:
+  `image/publish.sh` by hand without STAGE, which moves the tag at once.
+- **False "Firewall off".** The guess is right: firewalld counts as
+  active the moment it is launched, and `firewall-cmd --state` says "not
+  running" until it answers. `readFirewallState()` in `system/` now gives
+  on, off, starting or unknown to `nexus specs` and `nexus security`.
+  Not changed: `nexus server` still takes "starting" for "off".
+- **The eye.** The cause is right (the icon layer takes the hover), but a
+  HoverHandler on the window's contentItem, or on the wallpaper's parent,
+  hears nothing either (tried). `PointerWatch` looks at the window's own
+  mouse events and passes every one on.
+- **Settings:** the entry reads "Ultra (uses more power; the fan may speed
+  up)". The Acer's figures are in `docs/SHOWCASE.md`.
+- **Tried on a real start** in a VM without root (bootc install of a local
+  0.2.34 image plus tuned-ppd, SELinux enforcing): the fault; the mended
+  label after one restart, both with the folder wrong and with it gone,
+  and KDE's own power service switching to each of the three; the mouse,
+  clicks, dragging, menus and the Ultra text in Plasma 6.8.4 (animation
+  unpaused for the test, the VM reports no battery state); `nexus specs`
+  and `nexus security` with firewalld on, off, masked and held still while
+  starting. The brief false "off" itself was not reproduced by racing.
+- **Tests:** `FirewallState` (7), `ReleaseWaitsForEveryPart` (pretend
+  registry, 7 cases), `EverydayTools` (38 planted removals, was 36),
+  `SceneEngine` (10 planted faults, was 7).
+- **Unchecked:** the full image build, the weekly workflow on GitHub, the
+  slider itself in KDE's battery window, and both laptops.
+- **Noticed, not changed:** in the VM `nexus-boot-menu.service` fails ("/boot:
+  mount point is busy"); that disk has no separate /boot, so it may not
+  concern the laptops.
 
 **Patch 181 (0.2.43, branch kde-laptop-parts): power profiles, Bluetooth and six more parts KDE only recommends; Power & Battery always in new panels.** By Claude, 30 Dec. Committed locally, not pushed. From main after #16; patches 175, 176 and 179 are on other branches.
 - **Found** on the Asus: KDE said power profiles are not available. The

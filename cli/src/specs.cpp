@@ -281,11 +281,10 @@ nexus::system::SpecsInfo collectSpecs(const std::string& sysfsRoot) {
     }
 
     if (nexus::system::commandExists("firewall-cmd")) {
-        info.firewall =
-            nexus::system::runCommand(
-                "firewall-cmd --state 2>/dev/null", false).ok
-                ? "on"
-                : "off";
+        // 0.2.45: every failure used to be "off", also while firewalld
+        // was still starting (the Asus, 31 Dec).
+        info.firewall = nexus::system::firewallWord(
+            nexus::system::readFirewallState());
     } else {
         info.firewall = "unknown";
     }

@@ -14,6 +14,8 @@ qt_add_qml_module(nexus-scene
     PLUGIN_TARGET nexus-scene
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/org/nexus/scene"
     SOURCES
+        pointer_watch.cpp
+        pointer_watch.hpp
         theme_folder.cpp
         theme_folder.hpp
         system_state.cpp

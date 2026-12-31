@@ -119,8 +119,10 @@ int commandSecurity(const std::vector<std::string>& words, bool apply, const std
     bool firewallOn = false;
     bool firewallKnown = false;
     if (commandExists("firewall-cmd")) {
-        firewallKnown = true;
-        firewallOn = firstLine(runCommand("firewall-cmd --state 2>&1", false).text) == "running";
+        // 0.2.45: "off" only when that is known; see firewall_state.hpp.
+        const auto state = nexus::system::readFirewallState();
+        firewallOn = state == nexus::system::FirewallState::On;
+        firewallKnown = firewallOn || state == nexus::system::FirewallState::Off;
         if (firewallOn) {
             // Every zone in use, as it runs now and as saved: the worse
             // of the two is what counts, and a difference is named
@@ -201,6 +203,11 @@ int commandSecurity(const std::vector<std::string>& words, bool apply, const std
                 any = true;
             }
             if (!any) line(" ok ", "Firewall", "on; no network connected right now.");
+        } else if (state == nexus::system::FirewallState::Starting) {
+            line("warn", "Firewall", "still starting; ask again in a minute: nexus security");
+        } else if (state == nexus::system::FirewallState::Unknown) {
+            line("warn", "Firewall", "firewalld gave no clear answer, so this cannot say on or off.",
+                 "systemctl status firewalld   (what it is doing)");
         } else {
             line("FAIL", "Firewall", "off: anything listening is reachable from the network.",
                  "sudo systemctl enable --now firewalld");

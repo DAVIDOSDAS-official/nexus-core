@@ -363,7 +363,10 @@ Capability: gtk-app-settings
 Resolves-To: kde-gtk-config
 
 # Parts KDE packages only recommend (0.2.43). power-profiles: Fedora's
-# default is tuned-ppd; KDE talks to either in the same way.
+# default is tuned-ppd; KDE talks to either in the same way. Kept in
+# 0.2.45 although it uses about 79 MB: power-profiles-daemon has nothing
+# to control on processors without HWP and EPB, such as (most likely) the
+# Asus's Celeron N4020, and then offers no Performance.
 Capability: power-profiles
 Resolves-To: tuned-ppd
 

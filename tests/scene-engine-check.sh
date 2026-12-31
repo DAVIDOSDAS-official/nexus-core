@@ -9,7 +9,8 @@
 #      a theme could set;
 #   4. the image installs the engine, the wallpaper and the themes;
 #   5. the wallpaper starts on Balanced, and Ultra says that it uses more
-#      power.
+#      power;
+#   6. the mouse is read from the window, and clicks reach the desktop.
 #
 #     scene-engine-check.sh SOURCE_DIR
 #     scene-engine-check.sh SOURCE_DIR --self-test   breaks a copy in
@@ -53,6 +54,18 @@ check() {
     if ! grep -A3 'cfg_Level === 3' "${file}/ui/config.qml" | grep -q 'more power'; then
         echo "FAIL: Ultra does not say that it uses more power"; bad=1
     fi
+    # 0.2.45: the eye never moved in real Plasma; the icon layer takes the
+    # hover. The mouse is read from the window, and never taken from it.
+    if grep -q 'HoverHandler *{\|MouseArea *{' "${file}/ui/main.qml" ||
+       ! grep -q 'Nexus.PointerWatch' "${file}/ui/main.qml"; then
+        echo "FAIL: the wallpaper listens where the desktop's icons take the mouse"; bad=1
+    fi
+    if [ "$(sed -n '/::eventFilter/,/^}/p' "${root}/gui/scene/pointer_watch.cpp" \
+            | grep -o 'return [^;]*' | sort -u)" != 'return false' ]; then
+        echo "FAIL: the wallpaper may keep mouse events from the desktop"; bad=1
+    fi
+    grep -q 'i18n("Ultra (.*more power.*fan' "${file}/ui/config.qml" || {
+        echo "FAIL: the list of levels does not say what Ultra costs"; bad=1; }
     return "${bad}"
 }
 
@@ -86,6 +99,9 @@ plant "a QML file in a theme" "touch image/themes/${first}/extra.qml"
 plant "a shader from a theme" "sed -i 's|\"qrc:/org/nexus/scene/scene.frag.qsb\"|folder.shader|' gui/scene/SceneView.qml"
 plant "a theme without its licence" "rm image/themes/${first}/LICENSE.txt"
 plant "a start on Ultra" "sed -i 's|<default>1</default>|<default>3</default>|' gui/scene/wallpaper/contents/config/main.xml"
-plant "Ultra without its warning" "sed -i 's/more power/more/' gui/scene/wallpaper/contents/ui/config.qml"
+plant "Ultra without its warning" "sed -i 's/more power/more/g' gui/scene/wallpaper/contents/ui/config.qml"
 plant "the image leaves the engine out" "sed -i '/NEXUS_BUILD_SCENE=ON/d' image/Containerfile"
+plant "a HoverHandler for the mouse" "echo 'HoverHandler { }' >> gui/scene/wallpaper/contents/ui/main.qml"
+plant "clicks kept from the desktop" "sed -i 's/return false;/return true;/' gui/scene/pointer_watch.cpp"
+plant "Ultra's cost not in the list" "sed -i 's/Ultra (.*speed up)\"/Ultra\"/' gui/scene/wallpaper/contents/ui/config.qml"
 exit "${missed}"

@@ -965,6 +965,17 @@ RUN if [ -x /usr/bin/kded6 ] && ! tr -d '\0' < /usr/bin/kded6 | grep -aqF kded5r
         echo "kded6 no longer reads kded5rc: move image/background-services/kded5rc to its new name." >&2; exit 1; \
     fi
 
+# tuned's log folder, made and labelled at every boot (0.2.45). Updates
+# never bring anything into /var, so tuned made the folder itself, with
+# the label of /var/log, and SELinux stopped tuned-ppd: KDE's power
+# profiles were missing on both laptops. "Z" also mends the folder on
+# machines that already have it wrong. image/check-var-labels.sh looks
+# for the next one like it.
+RUN if rpm -q --quiet tuned; then \
+        printf 'd /var/log/tuned 0755 root root -\nZ /var/log/tuned - - - -\n' \
+            > /usr/lib/tmpfiles.d/nexus-tuned.conf; \
+    fi
+
 # Power & Battery always in the panel on a computer with a battery
 # (0.2.43). Only in panels made from now on: an account that has one
 # keeps it. The script says how, and stops the build if Plasma's own

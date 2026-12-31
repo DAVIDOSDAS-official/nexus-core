@@ -37,7 +37,8 @@ Kirigami.FormLayout {
     QQC2.ComboBox {
         Kirigami.FormData.label: i18n("Movement:")
         // The order is the number that is saved.
-        model: [i18n("Still"), i18n("Balanced"), i18n("Full"), i18n("Ultra")]
+        model: [i18n("Still"), i18n("Balanced"), i18n("Full"),
+                i18n("Ultra (uses more power; the fan may speed up)")]
         currentIndex: root.cfg_Level
         onActivated: root.cfg_Level = currentIndex
     }
@@ -46,7 +47,7 @@ Kirigami.FormLayout {
     QQC2.Label {
         objectName: "ultraWarning"
         visible: root.cfg_Level === 3
-        text: i18n("Ultra uses more power than the other levels: more heat and more fan noise. It is not advised on graphics built into the processor.")
+        text: i18n("Ultra uses more power than the other levels: the computer gets warmer and the fan may speed up. It is not advised on graphics built into the processor.")
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         Layout.fillWidth: true
