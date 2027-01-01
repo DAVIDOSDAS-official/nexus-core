@@ -361,3 +361,10 @@ add_test(NAME HandoffIsCurrentAndShort
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/handoff-check.sh ${PROJECT_SOURCE_DIR})
 add_test(NAME HandoffCheckSelfTest
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/handoff-check.sh --self-test ${PROJECT_SOURCE_DIR})
+
+# A package named with --require, --prefer or Requires-Exactly is taken
+# or refused, also through an alias; base goes under every image
+# (0.2.46, outside review).
+add_test(NAME ChoicesAreObeyedOrRefused
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/solve-choices-check.sh $<TARGET_FILE:nexus>)
+set_tests_properties(ChoicesAreObeyedOrRefused PROPERTIES TIMEOUT 120)

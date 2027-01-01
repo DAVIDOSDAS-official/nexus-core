@@ -9,7 +9,7 @@ a time zone and a key folder, which were replaced by neutral words.
 
 ## Changes
 
-**Patch 185 (0.2.45, no version change, branch handoff-cleanup): HANDOFF.md says only what is true now.** By Claude, 31 Dec. Committed locally, not pushed. From main dfa8b06. Notes, comments and one message; no behaviour changes.
+**Patch 185 (0.2.46, no version change, branch handoff-cleanup): HANDOFF.md says only what is true now.** By Claude, 31 Dec. Committed locally, not pushed. From main dfa8b06; main c8be2a8 (patch 184) merged in on 1 Jan 2027. Notes, comments and one message; no behaviour changes.
 - **Why:** HANDOFF.md was 4339 lines, with old "not done yet" notes beside
   finished work. An outside reviewer reported a page of problems that were
   fixed long ago.
@@ -61,6 +61,33 @@ a time zone and a key folder, which were replaced by neutral words.
 | Pop!_OS next to Nexus not tried | Asus 28 Oct, in this file |
 | Empty SELinux module `extra_varrun` | `image/first-boot/nexus-first-boot:372` |
 | No branch protection on main | GitHub's rule "protect main", seen 30 Dec |
+
+**Patch 184 (0.2.46, branch solver-fixes): choices are obeyed or refused.** By Claude, 31 Dec. Committed locally, not pushed. From main dfa8b06, after an outside review. Each fix has a test that failed on the old code first.
+- **Required by name:** requiring `kitty` now finds `kitty:amd64`, as a
+  preference has since 0.2.20 (`core/src/solver.cpp`).
+- **Through an alias:** `nexus solve terminal-emulator --require kitty`
+  was ignored without a word, and so was `--prefer`, because the packages
+  come in on their own names. `nexus image`, `setup` and `profile check`
+  had the same hole for a profile's `Requires-Exactly`. Fixed once, in the
+  solver. A required package that is not there is refused by name. No
+  profile we ship uses `Requires-Exactly`.
+- **base:** `nexus image` looked for the letters "base" in the name, so a
+  profile called "database" got no base. Names are compared whole now.
+- **"Blocked on":** reproduced in three ways. The first failure was kept
+  also when the search had got past it, so it could name a package that
+  would not have helped. Now it is the failure with the fewest choices
+  behind it, and of those the first. With several real obstacles it still
+  names one of them.
+- **"Use ... instead"** no longer offers base; unused `requirementOwner`
+  removed (`core/src/composition.cpp`).
+- **Not changed:** a Provides without a version still counts as the
+  package's own version (`core/src/conflict_detector.cpp`). Checked with
+  the real tools: rpm lets it satisfy any version, dpkg never does. They
+  can be split, but only after the readers give a package's own name its
+  version; otherwise every versioned Debian dependency breaks.
+- **Image lists:** minimal, kde and showcase made with the old and the new
+  program in one Fedora 45 container: identical, and the same as the
+  committed files.
 
 **Patch 183 (0.2.45, branch var-label-lines): labels for Bluetooth's and upower's folders.** By Claude, 31 Dec. Committed locally, not pushed. From main c92d4db.
 - **Why:** weekly build 141 stopped at "Check the labels in /var", on

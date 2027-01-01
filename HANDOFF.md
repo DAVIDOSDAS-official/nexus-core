@@ -4,7 +4,7 @@ Only what is true now, for someone picking the project up cold. What changed,
 why, and how it was checked is in [docs/HISTORY.md](docs/HISTORY.md): search
 it, never read it whole.
 
-**Version 0.2.45**, 31 December 2026 (newest change: patch 185). Keep this
+**Version 0.2.46**, 1 January 2027 (newest change: patch 185). Keep this
 file at 200 lines or fewer; the test `HandoffIsCurrentAndShort` checks that
 and the version.
 
@@ -39,9 +39,10 @@ edition so far, not an edition ([docs/SHOWCASE.md](docs/SHOWCASE.md)).
 | Previews 1 and 2 | 27 Sept, 8 Oct 2026 | 0.1.16 to 0.1.34 | none |
 
 - ISOs are on archive.org: `nexus-core-preview5`, `nexus-core-minimal-preview5`.
-- **The published images are 0.2.45** in both editions (31 Dec 2026). GitHub
-  builds them weekly and by hand (`weekly-image.yml`). Signing waits for the
-  maintainer's approval, and that stays so (decided 30 Dec 2026).
+- **The published images are 0.2.45** in both editions (31 Dec 2026); 0.2.46
+  is in the code only. GitHub builds them weekly and by hand
+  (`weekly-image.yml`). Signing waits for the maintainer's approval, and that
+  stays so (decided 30 Dec 2026).
 - Updates are checked daily and installed only when asked. The old system
   stays in the boot menu, and a desktop that does not start goes back by
   itself (`image/boot-check/`).
@@ -61,7 +62,8 @@ edition so far, not an edition ([docs/SHOWCASE.md](docs/SHOWCASE.md)).
 
 ## Still open
 
-Checked against the code of 0.2.45 on 31 December 2026. Security findings are
+Checked against the code of 0.2.45 on 31 December 2026, and the solver's
+part against 0.2.46. Security findings are
 not repeated here: see [the ledger, section 1](docs/SECURITY-LEDGER.md).
 
 **Faults**
@@ -77,6 +79,9 @@ not repeated here: see [the ledger, section 1](docs/SECURITY-LEDGER.md).
   measured: `system/src/pacman_source.cpp:48`.
 - The installer shows Anaconda's "unknown error" when Nexus stops it over a
   shared EFI partition; the reason is only in its log: `image/config-installer.toml`.
+- A package that provides a name without a version counts with its own
+  version. rpm accepts any version there, dpkg none: `core/src/conflict_detector.cpp`.
+- With several real obstacles, "blocked on" names only one: `core/src/solver.cpp`.
 - `rhgb quiet` is twice on the kernel command line; harmless, cause unknown
   (seen 7 Dec; not sure it is still so): `image/Containerfile`.
 - `nexus-boot-menu.service` fails in a VM whose disk has no separate /boot;

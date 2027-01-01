@@ -47,7 +47,10 @@ Composition compose(
                 std::string others;
 
                 for (const Profile& other : profiles) {
-                    if (other.name == profile.name) {
+                    // base goes under every image by itself; it is
+                    // not something to type (0.2.46, outside review).
+                    if (other.name == profile.name ||
+                        other.name == "base") {
                         continue;
                     }
 
@@ -79,7 +82,6 @@ Composition compose(
 
     // Capability -> the profile whose preference won.
     std::map<std::string, std::string> preferenceOwner;
-    std::map<std::string, std::string> requirementOwner;
 
     for (const Profile& profile : profiles) {
         composition.sources.push_back(profile.name);
@@ -119,7 +121,6 @@ Composition compose(
             }
 
             seen[written] = profile.name;
-            requirementOwner[written] = profile.name;
 
             composition.profile.requirements.push_back(requirement);
         }
