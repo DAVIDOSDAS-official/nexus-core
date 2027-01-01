@@ -121,11 +121,7 @@ int commandSolve(
 // Somebody who wants a machine for school and gaming wants both, not
 // a choice between them. Returns false and explains when a name does
 // not exist.
-bool findComposition(
-    const std::vector<nexus::Profile>& available,
-    const std::string& name,
-    nexus::Composition& composition
-) {
+static std::vector<std::string> profileNames(const std::string& name) {
     std::vector<std::string> wanted;
     std::string current;
 
@@ -145,6 +141,16 @@ bool findComposition(
     if (!current.empty()) {
         wanted.push_back(current);
     }
+
+    return wanted;
+}
+
+bool findComposition(
+    const std::vector<nexus::Profile>& available,
+    const std::string& name,
+    nexus::Composition& composition
+) {
+    std::vector<std::string> wanted = profileNames(name);
 
     std::vector<nexus::Profile> picked;
 
@@ -284,9 +290,12 @@ int commandImage(
     // each caller to remember it is the kind of thing that gets
     // forgotten -- and was, for every image built until a profile
     // asked for something the base image did not already provide.
+    //
+    // Compared name by name (0.2.46, outside review): looking for the
+    // letters "base" left it out of a profile called "database".
+    const std::vector<std::string> names = profileNames(profileName);
     const std::string requested =
-        (profileName == "base" ||
-         profileName.find("base") != std::string::npos)
+        std::find(names.begin(), names.end(), "base") != names.end()
             ? profileName
             : "base," + profileName;
 

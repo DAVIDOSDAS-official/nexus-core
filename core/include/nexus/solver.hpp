@@ -52,8 +52,10 @@ struct SolverRequest {
     // for. Empty means architecture is not considered at all.
     std::string architecture;
 
-    // capability name -> component id. A preference is a tie-breaker;
-    // a requirement is absolute and will never be silently replaced.
+    // capability name -> component id or name. The capability is the
+    // one asked for, before or after its aliases. A preference is a
+    // tie-breaker; a requirement is absolute and will never be silently
+    // replaced.
     std::map<std::string, std::string> preferred;
     std::map<std::string, std::string> required;
 

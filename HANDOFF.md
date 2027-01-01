@@ -3,7 +3,7 @@
 Updated 31 December 2026. Paste this at the start of a new session; it is
 written for someone picking the project up cold.
 
-**Version 0.2.45** (patches 1–178 and 180–183, on the branch var-label-lines, from main c92d4db; 179 is on continuity-plan). **973 automated tests**: 968 passed, 5 skipped here (they need `rpm` or root in a throwaway machine), 0 failed (31 Dec, on Pop!_OS, branch var-label-lines, normal and sanitizer builds). The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
+**Version 0.2.46** (patches 1–178 and 180–184, on the branch solver-fixes, from main dfa8b06; 179 is on continuity-plan). **980 automated tests**, see patch 184 for the run. The newest work is the last entries of "Since Preview 3" below; the full project record is NEXUS-CORE-MASTER.md (kept outside the repo).
 **Preview 3 released 18 Oct 2026** (KDE 0.1.50, minimal 0.1.49).
 Preview 2: 8 Oct (0.1.34). Since Preview 3, see "Since Preview 3" just
 below.
@@ -30,6 +30,33 @@ repo DAVIDOSDAS-official. Leftover HANDOFF.md.orig/.rej removed.
 releases are out; issue #1 "URGENT: Fedora 44 near EOL" was a false
 alarm (quay.io carries development tags 45/46). Run 19 Oct: "Released
 Fedora versions: 43 44".
+
+**Patch 184 (0.2.46, branch solver-fixes): choices are obeyed or refused.** By Claude, 31 Dec. Committed locally, not pushed. From main dfa8b06, after an outside review. Each fix has a test that failed on the old code first.
+- **Required by name:** requiring `kitty` now finds `kitty:amd64`, as a
+  preference has since 0.2.20 (`core/src/solver.cpp`).
+- **Through an alias:** `nexus solve terminal-emulator --require kitty`
+  was ignored without a word, and so was `--prefer`, because the packages
+  come in on their own names. `nexus image`, `setup` and `profile check`
+  had the same hole for a profile's `Requires-Exactly`. Fixed once, in the
+  solver. A required package that is not there is refused by name. No
+  profile we ship uses `Requires-Exactly`.
+- **base:** `nexus image` looked for the letters "base" in the name, so a
+  profile called "database" got no base. Names are compared whole now.
+- **"Blocked on":** reproduced in three ways. The first failure was kept
+  also when the search had got past it, so it could name a package that
+  would not have helped. Now it is the failure with the fewest choices
+  behind it, and of those the first. With several real obstacles it still
+  names one of them.
+- **"Use ... instead"** no longer offers base; unused `requirementOwner`
+  removed (`core/src/composition.cpp`).
+- **Not changed:** a Provides without a version still counts as the
+  package's own version (`core/src/conflict_detector.cpp`). Checked with
+  the real tools: rpm lets it satisfy any version, dpkg never does. They
+  can be split, but only after the readers give a package's own name its
+  version; otherwise every versioned Debian dependency breaks.
+- **Image lists:** minimal, kde and showcase made with the old and the new
+  program in one Fedora 45 container: identical, and the same as the
+  committed files.
 
 **Patch 183 (0.2.45, branch var-label-lines): labels for Bluetooth's and upower's folders.** By Claude, 31 Dec. Committed locally, not pushed. From main c92d4db.
 - **Why:** weekly build 141 stopped at "Check the labels in /var", on

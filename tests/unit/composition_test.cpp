@@ -228,3 +228,23 @@ TEST(CompositionTest, KeepsFlatpakMappings) {
     ASSERT_EQ(composed.profile.flatpak.count("steam"), 1u);
     EXPECT_EQ(composed.profile.flatpak.at("steam"), "com.valvesoftware.Steam");
 }
+
+// 0.2.46, outside review: base is put under every image by itself, so
+// "Use kde,base,school instead" told people to type a name that is not
+// theirs to choose.
+TEST(CompositionTest, TheSuggestionDoesNotOfferBase) {
+    Profile minimal = profileOf("minimal", {"login"});
+    minimal.exclusive = true;
+    minimal.insteadUse = "kde";
+
+    const auto composed = compose({
+        profileOf("base", {"init"}), minimal,
+        profileOf("school", {"spreadsheet"})
+    });
+
+    ASSERT_TRUE(composed.refused);
+    EXPECT_NE(composed.refusal.find("Use kde,school instead."),
+              std::string::npos) << composed.refusal;
+    EXPECT_EQ(composed.refusal.find("base"), std::string::npos)
+        << composed.refusal;
+}
