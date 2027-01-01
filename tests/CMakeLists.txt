@@ -354,3 +354,10 @@ target_link_libraries(write_log_current PRIVATE nexus_system)
 add_test(NAME LogReadByNexus0225
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/log-read-by-0.2.25-check.sh
                  $<TARGET_FILE:write_log_current> $<TARGET_FILE:read_log_0_2_25>)
+
+# A package named with --require, --prefer or Requires-Exactly is taken
+# or refused, also through an alias; base goes under every image
+# (0.2.46, outside review).
+add_test(NAME ChoicesAreObeyedOrRefused
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/solve-choices-check.sh $<TARGET_FILE:nexus>)
+set_tests_properties(ChoicesAreObeyedOrRefused PROPERTIES TIMEOUT 120)

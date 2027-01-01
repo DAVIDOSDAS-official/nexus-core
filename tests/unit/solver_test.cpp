@@ -500,3 +500,152 @@ TEST(SolverTest, ArchIndependentIsNotPenalisedAgainstNative) {
     ASSERT_EQ(result.status, SolverStatus::Success);
     EXPECT_TRUE(contains(result.selected, "tool:all"));
 }
+
+// 0.2.46, outside review: a package built for two architectures has the
+// id "name:arch", and a person or a profile names the package. A
+// preference has matched the name since 0.2.20; a hard requirement
+// matched only the id, so requiring "kitty" failed beside kitty:amd64.
+TEST(SolverTest, ARequiredProviderIsFoundByNameToo) {
+    Component kitty("kitty:amd64", "kitty", "1.0",
+                    ComponentType::Application);
+    kitty.addProvidedCapability(Capability("term"));
+
+    Component konsole = make("konsole");
+    konsole.addProvidedCapability(Capability("term"));
+
+    Solver solver({konsole, kitty}, debianDetector());
+
+    for (const std::string& wanted : {"kitty", "kitty:amd64"}) {
+        SolverRequest request = wanting("term");
+        request.required["term"] = wanted;
+
+        const auto result = solver.solve(request);
+
+        EXPECT_EQ(result.status, SolverStatus::Success) << wanted;
+        EXPECT_TRUE(contains(result.selected, "kitty:amd64")) << wanted;
+        EXPECT_FALSE(contains(result.selected, "konsole")) << wanted;
+    }
+}
+
+// 0.2.46, outside review: an alias turns "term" into "term | konsole |
+// kitty". The packages come in on their own names, so a choice made for
+// "term" matched nothing and was ignored without a word.
+TEST(SolverTest, AChoiceForACapabilityHoldsForItsAliases) {
+    Solver solver({make("konsole"), make("kitty")}, debianDetector());
+
+    SolverRequest request;
+    request.requirements.push_back(Requirement(std::vector<Constraint>{
+        Constraint("term"), Constraint("konsole"), Constraint("kitty")
+    }));
+
+    SolverRequest required = request;
+    required.required["term"] = "kitty";
+    const auto obeyed = solver.solve(required);
+    EXPECT_EQ(obeyed.status, SolverStatus::Success);
+    EXPECT_TRUE(contains(obeyed.selected, "kitty"));
+    EXPECT_FALSE(contains(obeyed.selected, "konsole"));
+    ASSERT_FALSE(obeyed.steps.empty());
+    EXPECT_NE(obeyed.steps[0].reason.find("explicitly required for term"),
+              std::string::npos) << obeyed.steps[0].reason;
+
+    // Not there: it fails and names it, never another terminal.
+    required.required["term"] = "foot";
+    const auto refused = solver.solve(required);
+    EXPECT_EQ(refused.status, SolverStatus::Unsatisfiable);
+    EXPECT_NE(refused.blockedOn.find("foot"), std::string::npos)
+        << refused.blockedOn;
+
+    SolverRequest preferred = request;
+    preferred.preferred["term"] = "kitty";
+    const auto liked = solver.solve(preferred);
+    EXPECT_EQ(liked.status, SolverStatus::Success);
+    EXPECT_TRUE(contains(liked.selected, "kitty"));
+}
+
+// 0.2.46, outside review: the first thing that went wrong was reported,
+// even when the search had got past it. app needs (a | b) and c. a
+// fails on lost-a, b works; c can never work, because lost-c does not
+// exist. Installing lost-a would change nothing.
+TEST(SolverTest, BlockedOnNamesWhatNoChoiceAvoids) {
+    Component app = make("app");
+    app.addRequirement(Requirement(std::vector<Constraint>{
+        Constraint("a"), Constraint("b")
+    }));
+    app.addRequirement(Requirement(Constraint("c")));
+
+    Component a = make("a");
+    a.addRequirement(Requirement(Constraint("lost-a")));
+
+    Component c = make("c");
+    c.addRequirement(Requirement(Constraint("lost-c")));
+
+    Solver solver({app, a, make("b"), c}, debianDetector());
+    const auto result = solver.solve(wanting("app"));
+
+    EXPECT_EQ(result.status, SolverStatus::Unsatisfiable);
+    EXPECT_EQ(result.blockedOn, "lost-c");
+}
+
+// The same the other way round: the unavoidable failure comes first and
+// a later, avoidable one must not replace it. And a conflict with a
+// choice that was given up is avoidable too.
+TEST(SolverTest, BlockedOnIsNotReplacedByAnAvoidableFailure) {
+    Component app = make("app");
+    app.addRequirement(Requirement(Constraint("c")));
+    app.addRequirement(Requirement(std::vector<Constraint>{
+        Constraint("a"), Constraint("b")
+    }));
+
+    Component c = make("c");
+    c.addRequirement(Requirement(Constraint("lost-c")));
+
+    Component b = make("b");
+    b.addRequirement(Requirement(Constraint("lost-b")));
+
+    Solver first({app, make("a"), b, c}, debianDetector());
+    EXPECT_EQ(first.solve(wanting("app")).blockedOn, "lost-c");
+
+    Component chooser = make("app");
+    chooser.addRequirement(Requirement(std::vector<Constraint>{
+        Constraint("a"), Constraint("b")
+    }));
+    chooser.addRequirement(Requirement(Constraint("d")));
+
+    Component d = make("d");
+    d.addConflict(Constraint("a"));
+    d.addRequirement(Requirement(Constraint("lost-d")));
+
+    Solver second({chooser, make("a"), make("b"), d}, debianDetector());
+    EXPECT_EQ(second.solve(wanting("app")).blockedOn, "lost-d");
+}
+
+// A provider that was required and is not there, asked for only on a
+// branch that was given up, is not what stopped the whole solve.
+TEST(SolverTest, BlockedOnIsNotAnAbandonedRequiredProvider) {
+    Component app = make("app");
+    app.addRequirement(Requirement(Constraint("c")));
+    app.addRequirement(Requirement(std::vector<Constraint>{
+        Constraint("a"), Constraint("b")
+    }));
+
+    Component c = make("c");
+    c.addRequirement(Requirement(Constraint("d")));
+
+    Component d = make("d");
+    d.addRequirement(Requirement(Constraint("lost-d")));
+
+    Component a = make("a");
+    a.addRequirement(Requirement(Constraint("term")));
+
+    Component konsole = make("konsole");
+    konsole.addProvidedCapability(Capability("term"));
+
+    Solver solver({app, a, make("b"), c, d, konsole}, debianDetector());
+
+    SolverRequest request = wanting("app");
+    request.required["term"] = "kitty";
+
+    const auto result = solver.solve(request);
+    EXPECT_EQ(result.status, SolverStatus::Unsatisfiable);
+    EXPECT_EQ(result.blockedOn, "lost-d");
+}

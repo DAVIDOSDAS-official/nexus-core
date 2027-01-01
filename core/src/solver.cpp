@@ -18,7 +18,61 @@ struct PendingWork {
     Requirement requirement;
     std::string architecture;
     std::optional<Source> scope;
+
+    // How many open choices led here. 0 means every solution needs
+    // this, so if it fails nothing else can help (0.2.46).
+    std::size_t choices = 0;
 };
+
+// The choice made for a requirement, if somebody made one.
+//
+// A choice is keyed by the capability that was asked for. Aliases turn
+// "term" into "term | konsole | kitty", and the packages then come in
+// on their own names, so looking under the matching alternative alone
+// missed it: --require was ignored without a word (0.2.46, outside
+// review). The requirement still carries the original name.
+struct Choice {
+    std::string capability;
+    std::string component;
+};
+
+std::vector<Choice> choicesFor(
+    const std::map<std::string, std::string>& chosen,
+    const Requirement& requirement
+) {
+    std::vector<Choice> found;
+
+    for (const Constraint& option : requirement.alternatives) {
+        const auto entry = chosen.find(option.capability);
+
+        if (entry != chosen.end()) {
+            found.push_back(Choice{entry->first, entry->second});
+        }
+    }
+
+    return found;
+}
+
+// By id or by name (0.2.20): a package built for two architectures has
+// the id "name:arch", and a person or a profile names the package.
+// intel-media-driver (x86_64 and i686 in RPM Fusion) was "applied for
+// this machine" and never chosen.
+bool answersTo(const Component& component, const std::string& wanted) {
+    return component.id() == wanted || component.name() == wanted;
+}
+
+const Choice* choiceMetBy(
+    const std::vector<Choice>& choices,
+    const Component& component
+) {
+    for (const Choice& choice : choices) {
+        if (answersTo(component, choice.component)) {
+            return &choice;
+        }
+    }
+
+    return nullptr;
+}
 
 struct SearchState {
     // The pending work list lives here, not in the recursion.
@@ -34,6 +88,9 @@ struct SearchState {
     // components that happen to share a name.
     std::vector<std::size_t> selected;
     std::set<std::size_t> selectedIndices;
+
+    // For each selected component, how many open choices led to it.
+    std::map<std::size_t, std::size_t> choicesBehind;
 
     // Indexes over what is currently selected, so that satisfaction
     // and conflict checks cost the size of the answer rather than the
@@ -106,7 +163,26 @@ SolverResult Solver::solve(const SolverRequest& request) const {
     SearchState state;
 
     std::string blockedOn;
+    std::size_t blockedChoices = 0;
     bool limitHit = false;
+
+    // Remember what stopped the search: the failure with the fewest
+    // choices behind it, and of those the first. The very first failure
+    // was kept before, also when the search got past it by choosing
+    // something else, so people were told to fix the wrong package
+    // (0.2.46, outside review).
+    const auto block = [&](const std::string& what, std::size_t choices) {
+        if (blockedOn.empty() || choices < blockedChoices) {
+            blockedOn = what;
+            blockedChoices = choices;
+        }
+    };
+
+    // What a collision is, and the choices behind the other side.
+    struct Collision {
+        std::string what;
+        std::size_t choices = 0;
+    };
 
     // Every name a component answers to.
     const auto namesOf =
@@ -216,9 +292,9 @@ SolverResult Solver::solve(const SolverRequest& request) const {
     // satisfiable, and together they are impossible. That produced a
     // thirteen-component Steam plan that apt refused outright.
     const auto lockstepBreach =
-        [&](const Component& candidate) -> std::string {
+        [&](const Component& candidate) -> Collision {
             if (candidate.multiArch() != MultiArch::Same) {
-                return "";
+                return {};
             }
 
             for (std::size_t position : state.selected) {
@@ -236,19 +312,20 @@ SolverResult Solver::solve(const SolverRequest& request) const {
                     continue;
                 }
 
-                return candidate.id() + " is " + candidate.version() +
-                       " but " + chosen.id() + " is " +
-                       chosen.version() + ". Multi-Arch: same builds "
-                       "share files and must be the same version.";
+                return {candidate.id() + " is " + candidate.version() +
+                            " but " + chosen.id() + " is " +
+                            chosen.version() + ". Multi-Arch: same builds "
+                            "share files and must be the same version.",
+                        state.choicesBehind[position]};
             }
 
-            return "";
+            return {};
         };
 
     // Would choosing this collide with anything already chosen, in
     // either direction? Looked up by name rather than scanned.
     const auto collidesWithSelection =
-        [&](const Component& candidate) -> std::string {
+        [&](const Component& candidate) -> Collision {
             for (const Constraint& conflict : candidate.conflicts()) {
                 const auto entry =
                     state.provided.find(conflict.capability);
@@ -266,9 +343,11 @@ SolverResult Solver::solve(const SolverRequest& request) const {
                     if (detector_.matches(
                             components_[position], conflict)) {
 
-                        return candidate.id() + " conflicts with " +
-                               toString(conflict) + ", satisfied by " +
-                               components_[position].id() + ".";
+                        return {candidate.id() + " conflicts with " +
+                                    toString(conflict) +
+                                    ", satisfied by " +
+                                    components_[position].id() + ".",
+                                state.choicesBehind[position]};
                     }
                 }
             }
@@ -298,15 +377,17 @@ SolverResult Solver::solve(const SolverRequest& request) const {
                     }
 
                     if (detector_.matches(candidate, *conflict)) {
-                        return components_[position].id() +
-                               " conflicts with " +
-                               toString(*conflict) + ", satisfied by " +
-                               candidate.id() + ".";
+                        return {components_[position].id() +
+                                    " conflicts with " +
+                                    toString(*conflict) +
+                                    ", satisfied by " +
+                                    candidate.id() + ".",
+                                state.choicesBehind[position]};
                     }
                 }
             }
 
-            return "";
+            return {};
         };
 
     // Recursive backtracking search over a work list of requirements.
@@ -346,6 +427,7 @@ SolverResult Solver::solve(const SolverRequest& request) const {
         [&](const Requirement& requirement,
             const std::string& requesterArchitecture,
             const std::optional<Source>& scope,
+            std::size_t choices,
             std::vector<Candidate>& candidates) {
 
             for (std::size_t index = 0;
@@ -390,9 +472,7 @@ SolverResult Solver::solve(const SolverRequest& request) const {
             }
 
             if (candidates.empty()) {
-                if (blockedOn.empty()) {
-                    blockedOn = toString(requirement);
-                }
+                block(toString(requirement), choices);
 
                 return;
             }
@@ -400,63 +480,45 @@ SolverResult Solver::solve(const SolverRequest& request) const {
             // A hard requirement removes every other candidate; a
             // preference only reorders them. This is what keeps an
             // explicit choice from being silently replaced.
-            for (const Candidate& candidate : candidates) {
-                const auto pinned =
-                    request.required.find(candidate.option->capability);
+            const std::vector<Choice> pinned =
+                choicesFor(request.required, requirement);
 
-                if (pinned == request.required.end()) {
-                    continue;
-                }
-
+            if (!pinned.empty()) {
                 std::vector<Candidate> filtered;
 
-                for (const Candidate& other : candidates) {
-                    if (other.component->id() == pinned->second) {
-                        filtered.push_back(other);
+                for (const Candidate& candidate : candidates) {
+                    if (choiceMetBy(pinned, *candidate.component)) {
+                        filtered.push_back(candidate);
                     }
                 }
 
                 if (filtered.empty()) {
-                    blockedOn = pinned->second + " (required for " +
-                                candidate.option->capability + ")";
+                    block(pinned.front().component + " (required for " +
+                              pinned.front().capability + ")",
+                          choices);
                 }
 
                 candidates = filtered;
-                break;
             }
+
+            const std::vector<Choice> preferred =
+                choicesFor(request.preferred, requirement);
 
             std::stable_sort(
                 candidates.begin(),
                 candidates.end(),
                 [&](const Candidate& left, const Candidate& right) {
-                    const auto leftPreferred =
-                        request.preferred.find(left.option->capability);
-                    const auto rightPreferred =
-                        request.preferred.find(right.option->capability);
-
-                    // By id or by name (0.2.20): a package built for
-                    // two architectures has the id "name:arch", and a
-                    // profile names the package. intel-media-driver
-                    // (x86_64 and i686 in RPM Fusion) was "applied for
-                    // this machine" and never chosen.
-                    const auto names = [](const Component& component,
-                                          const std::string& wanted) {
-                        return component.id() == wanted ||
-                               component.name() == wanted;
-                    };
                     const auto liked = [&](const Component& component) {
                         return request.preferredComponents.count(component.id()) > 0 ||
                                request.preferredComponents.count(component.name()) > 0;
                     };
 
                     const bool leftWins =
-                        (leftPreferred != request.preferred.end() &&
-                         names(*left.component, leftPreferred->second)) ||
+                        choiceMetBy(preferred, *left.component) ||
                         liked(*left.component);
 
                     const bool rightWins =
-                        (rightPreferred != request.preferred.end() &&
-                         names(*right.component, rightPreferred->second)) ||
+                        choiceMetBy(preferred, *right.component) ||
                         liked(*right.component);
 
                     if (leftWins != rightWins) {
@@ -543,6 +605,7 @@ SolverResult Solver::solve(const SolverRequest& request) const {
         Requirement requirement;
         std::string architecture;
         std::optional<Source> scope;
+        std::size_t choices = 0;
         std::vector<Candidate> candidates;
         std::size_t next = 0;
         bool firstAttempt = true;
@@ -579,9 +642,10 @@ SolverResult Solver::solve(const SolverRequest& request) const {
             frame.requirement = requirement;
             frame.architecture = architecture;
             frame.scope = scope;
+            frame.choices = state.queue[head].choices;
 
             gather(frame.requirement, frame.architecture, frame.scope,
-                   frame.candidates);
+                   frame.choices, frame.candidates);
 
             frames.push_back(std::move(frame));
 
@@ -598,7 +662,7 @@ SolverResult Solver::solve(const SolverRequest& request) const {
     for (const Requirement& requirement : request.requirements) {
         state.queue.push_back(
             PendingWork{requirement, request.architecture,
-                        request.scope}
+                        request.scope, 0}
         );
     }
 
@@ -657,24 +721,27 @@ SolverResult Solver::solve(const SolverRequest& request) const {
 
             // Lockstep first: it explains the failure precisely,
             // where a generic collision message would not.
-            std::string collision =
-                lockstepBreach(*candidate.component);
+            Collision collision = lockstepBreach(*candidate.component);
 
-            if (collision.empty()) {
+            if (collision.what.empty()) {
                 collision =
                     collidesWithSelection(*candidate.component);
             }
 
-            if (!collision.empty()) {
-                if (blockedOn.empty()) {
-                    blockedOn = collision;
-                }
+            // Choosing this one over another is a choice as well.
+            const std::size_t choicesHere =
+                frame.choices + (frame.candidates.size() > 1 ? 1 : 0);
+
+            if (!collision.what.empty()) {
+                block(collision.what,
+                      std::max(choicesHere, collision.choices));
 
                 continue;
             }
 
             state.selected.push_back(candidate.position);
             state.selectedIndices.insert(candidate.position);
+            state.choicesBehind[candidate.position] = choicesHere;
             indexSelection(candidate.position);
 
             // Everything else that could have satisfied this
@@ -730,23 +797,20 @@ SolverResult Solver::solve(const SolverRequest& request) const {
                          toString(frame.requirement);
             }
 
-            const auto pinned =
-                request.required.find(candidate.option->capability);
+            const std::vector<Choice> pinned =
+                choicesFor(request.required, frame.requirement);
 
-            if (pinned != request.required.end()) {
-                reason = "explicitly required for " +
-                         candidate.option->capability;
+            if (const Choice* choice =
+                    choiceMetBy(pinned, *candidate.component)) {
+                reason = "explicitly required for " + choice->capability;
             }
 
-            const auto liked =
-                request.preferred.find(candidate.option->capability);
+            const std::vector<Choice> preferred =
+                choicesFor(request.preferred, frame.requirement);
 
-            if (liked != request.preferred.end() &&
-                (liked->second == candidate.component->id() ||
-                 liked->second == candidate.component->name())) {
-
-                reason = "preferred provider for " +
-                         candidate.option->capability;
+            if (const Choice* choice =
+                    choiceMetBy(preferred, *candidate.component)) {
+                reason = "preferred provider for " + choice->capability;
             } else if ((request.preferredComponents.count(
                             candidate.component->id()) > 0 ||
                         request.preferredComponents.count(
@@ -790,7 +854,8 @@ SolverResult Solver::solve(const SolverRequest& request) const {
                             Source::Detected
                             ? std::nullopt
                             : std::optional<Source>(
-                                  candidate.component->source())
+                                  candidate.component->source()),
+                        choicesHere
                     }
                 );
             }
@@ -815,6 +880,8 @@ SolverResult Solver::solve(const SolverRequest& request) const {
         }
 
         // Out of options here; fall back to whatever asked for it.
+        // What went wrong is already noted; this requirement only ran
+        // out because of it.
         if (blockedOn.empty()) {
             blockedOn = toString(frames.back().requirement);
         }
