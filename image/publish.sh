@@ -181,8 +181,8 @@ COSIGN_KEY="${COSIGN_KEY:-${HOME}/.config/nexus-signing/cosign.key}"
 PUBLIC_KEY="${ROOT}/image/signing/cosign.pub"
 
 if ! command -v cosign > /dev/null 2>&1; then
-    echo "cosign is not installed; images must be signed. See HANDOFF," >&2
-    echo "'Signing', for the one-time setup." >&2
+    echo "cosign is not installed; images must be signed. See" >&2
+    echo "docs/HISTORY.md, 'Signing in its own job', for the one-time setup." >&2
     exit 1
 fi
 

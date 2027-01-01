@@ -40,7 +40,7 @@
 #     when they are there (0.2.42)
 #
 # What this cannot verify: what the real rpm-ostree, skopeo and
-# registry do. That needs the Asus (HANDOFF, patch 123).
+# registry do. That needs the Asus (docs/HISTORY.md, patch 123).
 
 set -u
 

@@ -45,7 +45,7 @@ int comparePacmanConstraint(
     // pacman keeps the rule it had -- an unnamed epoch matches any --
     // until pacman's own behaviour is measured: it was not, and this
     // change is about rpm. (pacman's vercmp is also epoch-0-by-default,
-    // so this is probably the same mistake; listed in HANDOFF.)
+    // so this is probably the same mistake; listed in HANDOFF.md.)
     std::string withoutEpoch = provided;
     if (required.find(':') == std::string::npos) {
         const std::size_t colon = withoutEpoch.find(':');

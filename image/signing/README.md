@@ -36,7 +36,7 @@ key is ever stolen is in SECURITY.md.
 The machine's origin also has to say "signed": `ostree-image-signed:`
 rather than `ostree-unverified-registry:`. New installs get that from the
 installer (a `%post` in `config-installer.toml`). Machines installed
-before signing existed switch once, by hand -- see HANDOFF.
+before signing existed switch once, by hand -- see docs/HISTORY.md.
 
 ## The private key
 

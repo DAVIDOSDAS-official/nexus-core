@@ -26,7 +26,7 @@
 # the repository owner when a run fails, and when one waits for
 # approval.
 #
-# One-time setup (HANDOFF, "Signing in its own job"):
+# One-time setup (docs/HISTORY.md, "Signing in its own job"):
 #   - Settings -> Environments -> New environment "release": required
 #     reviewer DAVIDOSDAS-official, deployment branches: main only
 #   - environment secrets COSIGN_PRIVATE_KEY (the contents of

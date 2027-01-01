@@ -3,7 +3,7 @@
 
     encrypt-by-default.py <storage.glade from the ISO> <patched copy>
 
-0.2.28, Preview 5 installer plan item 1 (HANDOFF, "Preview 5 (David,
+0.2.28, Preview 5 installer plan item 1 (docs/HISTORY.md, "Preview 5 (the maintainer,
 3 Dec)"): when the kickstart leaves the disk choice to Installation
 Destination (several disks, too little room, MBR, no UEFI), "Encrypt
 my data" started unticked. No anaconda.conf option sets it, and

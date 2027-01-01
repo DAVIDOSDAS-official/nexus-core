@@ -210,12 +210,12 @@ Turned off in Nexus, though on in Fedora or Firefox as they ship
 
 One person makes Nexus, with a great deal of help from AI (Claude,
 mostly): much of the code and text was written with it, and the
-working notes in HANDOFF.md are kept for that. What keeps that honest
+working notes in HANDOFF.md and docs/HISTORY.md are kept for that. What keeps that honest
 is checking, not trust:
 
 - about 930 automated tests run on every build and every weekly image;
 - outside reviews of the whole source -- each finding and its fix is
-  in HANDOFF.md, named as such; one ran the tests under AddressSanitizer
+  in docs/HISTORY.md, named as such; one ran the tests under AddressSanitizer
   and UndefinedBehaviorSanitizer and fuzzed every parser that reads
   data from the internet (8.5 million runs, no memory errors);
 - nothing changes on the machine without `--apply`, and every change
