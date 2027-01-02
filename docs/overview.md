@@ -223,7 +223,7 @@ argument changed, at 2.88 GB and 3.91 GB.
 
 *(Historical: written before the installer. Preview 3 was published
 18 October 2026 with an installer, signed images and Secure Boot; see
-HANDOFF.md for the current state.)*
+HANDOFF.md for the current state, docs/HISTORY.md for how it got there.)*
 
 ---
 

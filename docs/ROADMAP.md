@@ -1,6 +1,6 @@
 # Nexus-CORE: what gets built
 
-Last updated: 28 Oct 2026. Current version: **0.1.58** (patches 1–84). 582 tests pass.
+Written 28 October 2026; boxes ticked against the code of 0.2.45 on 31 December 2026. What is open now is in [HANDOFF.md](../HANDOFF.md); this file is the longer list of ideas.
 
 Keep a copy outside the repo (e.g. `~/Documents/nexus-notes/ROADMAP.md`) and one in the repo at `docs/ROADMAP.md`.
 
@@ -14,7 +14,7 @@ Keep a copy outside the repo (e.g. `~/Documents/nexus-notes/ROADMAP.md`) and one
 - Every profile does only its own job. No bloat: heavy tool sets (Kali and similar) go in opt-in containers.
 - Linux next to Linux only. No Windows dual-boot claims and no Windows testing.
 - Claude stays credited on commits (`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
-- The cosign private key (`~/.config/nexus-signing/cosign.key`) is never pasted, shown or uploaded.
+- The cosign private key is never pasted, shown or uploaded.
 - Never show a time zone, location, IP or personal email in videos, posts or on the website.
 - Build an ISO, copy it to `~/nexus-isos/`, and only then build the next one (each build clears `output/`).
 
@@ -41,7 +41,7 @@ Keep a copy outside the repo (e.g. `~/Documents/nexus-notes/ROADMAP.md`) and one
 
 **Tests (Asus):**
 - [ ] Cockpit login in the browser (`https://localhost:9090`)
-- [ ] `sudo nexus server add minecraft --accept-eula --apply`, then join from Minecraft on another device
+- [x] `sudo nexus server add minecraft --accept-eula --apply`, reached from another computer 1 Nov; not seen: a join from Minecraft on another device
 - [ ] `sudo nexus server add website <folder> --apply`, then open it from the phone
 - [ ] KDE Connect and printing with the firewall on
 
@@ -49,15 +49,15 @@ Keep a copy outside the repo (e.g. `~/Documents/nexus-notes/ROADMAP.md`) and one
 - [ ] Make-room question screen (0.1.58) with a nearly full ext4 disk
 
 **Build:**
-- [ ] `nexus specs` (see section 4)
-- [ ] `nexus vpn check`: is a VPN active, DNS leak, kill switch on/off; Mullvad, Proton, Tailscale, own WireGuard
-- [ ] Development add-on, small/medium/full, with an opt-in Kali toolbox container
+- [x] `nexus specs` (see section 4)
+- [x] `nexus vpn check`: is a VPN active, DNS leak, kill switch on/off; Mullvad, Proton, Tailscale, own WireGuard
+- [x] Development add-on, small/medium/full, with an opt-in Kali toolbox container
 - [ ] Showcase edition: "insane UI, like from another universe", desktop to terminal, graphical add-on picker
-- [ ] HANDOFF.md: deliver the Pop pass note
+- [x] The Pop!_OS pass noted (docs/HISTORY.md)
 
 **Website and docs:**
 - [ ] Note that Pop!_OS needs Secure Boot off for the dual-boot restart
-- [ ] Preview 4 release text, archive.org upload, GitHub release
+- [x] Preview 4 release text, archive.org upload, GitHub release
 
 **Promotion:**
 - [ ] "Not vibe-coded" video: open about AI help; show tests, signing, real-hardware runs, the firewall found and fixed, the EULA not auto-accepted
@@ -150,7 +150,7 @@ Full report: `docs/research/distro-features-2026-11.md`. Nothing here is
 decided; each is a candidate, with the report's own verdict.
 - **Probably next:** keyless cosign + SBOM + provenance for the images;
   auto-rollback when a new image fails to boot -- DONE in 0.1.72 as
-  Nexus's own boot check (not greenboot), see HANDOFF; `nexus rollback` / `nexus rebase` (DONE in 0.1.73)
+  Nexus's own boot check (not greenboot), see docs/HISTORY.md, patch 98; `nexus rollback` / `nexus rebase` (DONE in 0.1.73)
   that warn when /etc changes would be lost; one component description
   driving first boot, a settings app and the CLI help (Bazzite Portal
   style); gaming baseline (split lock + doctor DONE in 0.1.74): `kernel.split_lock_mitigate=0` (Intel),
@@ -170,7 +170,7 @@ decided; each is a candidate, with the report's own verdict.
   Fedora for x86-64-v3; gamemode/ananicy as headline features;
   real-time ClamAV; Paranoid hardening on by default; Umbrel, Cosmos,
   ZimaOS (licences).
-- **Checked by David:** Fedora does not ship the sched_ext schedulers
+- **Checked by the maintainer:** Fedora does not ship the sched_ext schedulers
   (build from source); uupd is Apache-2.0, yafti's licence still
   unconfirmed; Stripe takes 2.9% + $0.30 per card payment, so a $1
   unlock keeps about $0.67 -- a pay-what-you-want $1-3 works better.

@@ -12,7 +12,7 @@ be found afterwards?
 - Commands that only read, run in a throwaway container of the image
   (log: `~/Documents/nexus-test-logs/deletion-audit-image-20261208-092955.log`).
 - The repository.
-- Results reported from the Asus install of 7 Dec (HANDOFF patch 167)
+- Results reported from the Asus install of 7 Dec (docs/HISTORY.md patch 167)
   and the Asus `lsblk --discard` of 8 Dec.
 
 **Kinds of evidence.** Each item says which kind it rests on:
@@ -58,7 +58,7 @@ matter against a lost or stolen machine that was off.
 - **btrfs makes it worse.** It is copy-on-write: a changed or deleted
   file's old blocks are left in free space, not overwritten in place.
   Btrfs is the layout of the Asus install (Automatic on the
-  Installation Destination screen, HANDOFF patch 167).
+  Installation Destination screen, docs/HISTORY.md patch 167).
 - **TRIM tells the SSD a block is free.** Most SSDs then read it back
   as zeros, but how long the cells actually keep the data is up to the
   drive's firmware. It is not a guarantee either.

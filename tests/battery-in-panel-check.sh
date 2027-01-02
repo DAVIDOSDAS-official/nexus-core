@@ -11,7 +11,7 @@
 #   - a default panel without the expected line stops the build.
 #
 # What this cannot verify: Plasma running the script. That was tried in a
-# container (HANDOFF, patch 181).
+# container (docs/HISTORY.md, patch 181).
 
 set -u
 script="$1/image/plasma/battery-in-panel.sh"

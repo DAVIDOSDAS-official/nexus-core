@@ -7,7 +7,7 @@ been built or published yet. Every step that writes to a disk or needs
 ## Before building
 
 1. **Not in Preview 4:** the first-boot welcome and opt-in tiling (David,
-   30 Nov). They head Preview 5 (HANDOFF.md, Next).
+   30 Nov). They head Preview 5 (HANDOFF.md, Next; the notes are in docs/HISTORY.md).
 2. **The published images are 0.2.23** (checked 30 Nov: kde
    `sha256:bc1027f8…`, minimal `sha256:a66909b9…`). Check the version labels:
 

@@ -37,9 +37,12 @@ Nexus test laptop.
 
 ## Where things are recorded
 
-- `HANDOFF.md`: one entry per change (newest first): what changed, why, what
-  was verified and what was not. Keep the version and test count line at the
-  top current.
+- `docs/HISTORY.md`: one entry per change, at the top of "Changes" (newest
+  first): what changed, why, what was verified and what was not. Search it
+  when you need it; never read it whole. Old entries are not edited.
+- `HANDOFF.md`: only what is true now, at most 200 lines. Correct it in the
+  same commit as the change: the version, "Still open", "Tested on real
+  hardware". The test `HandoffIsCurrentAndShort` checks version and length.
 - `docs/SECURITY-LEDGER.md`: every security finding, its status (Open,
   Closed in code, Closed, Test needed, Accepted) and its evidence. Close an
   item only with a test or a check on real hardware.

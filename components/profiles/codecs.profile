@@ -18,7 +18,7 @@ Description: Video and music formats Fedora cannot include (H.264, H.265, AAC an
 #     in Firefox.
 # Both do work through `rpm-ostree override remove ... --install ...`
 # (tested in a container build, 27 Nov); that path is for after
-# Preview 4, with a way to see and reset the override (HANDOFF, Next).
+# Preview 4, with a way to see and reset the override (HANDOFF.md, Next).
 # The hardware decoder follows the graphics card.
 Requires: video-codecs,
  gstreamer-codecs-bad,

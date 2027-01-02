@@ -355,6 +355,13 @@ add_test(NAME LogReadByNexus0225
          COMMAND bash ${PROJECT_SOURCE_DIR}/tests/log-read-by-0.2.25-check.sh
                  $<TARGET_FILE:write_log_current> $<TARGET_FILE:read_log_0_2_25>)
 
+# HANDOFF.md names the version in CMakeLists.txt and stays at or under
+# 200 lines (patch 185).
+add_test(NAME HandoffIsCurrentAndShort
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/handoff-check.sh ${PROJECT_SOURCE_DIR})
+add_test(NAME HandoffCheckSelfTest
+         COMMAND bash ${PROJECT_SOURCE_DIR}/tests/handoff-check.sh --self-test ${PROJECT_SOURCE_DIR})
+
 # A package named with --require, --prefer or Requires-Exactly is taken
 # or refused, also through an alias; base goes under every image
 # (0.2.46, outside review).
